@@ -13,22 +13,16 @@ interface Fit {
 }
 
 function intrinsicSize(el: MediaElement): [number, number] {
-  if (el instanceof HTMLImageElement)
-    return [el.naturalWidth, el.naturalHeight]
-  if (el instanceof HTMLVideoElement)
-    return [el.videoWidth, el.videoHeight]
+  if (el instanceof HTMLImageElement) return [el.naturalWidth, el.naturalHeight]
+  if (el instanceof HTMLVideoElement) return [el.videoWidth, el.videoHeight]
   return [el.width, el.height]
 }
 
 function parsePos(token: string | undefined, free: number): number {
-  if (!token)
-    return free / 2
-  if (token.endsWith('%'))
-    return (free * Number.parseFloat(token)) / 100
+  if (!token) return free / 2
+  if (token.endsWith('%')) return (free * Number.parseFloat(token)) / 100
   const px = Number.parseFloat(token)
-  return Number.isFinite(px)
-    ? px
-    : free / 2
+  return Number.isFinite(px) ? px : free / 2
 }
 
 /** Content box of a replaced element for a given object-fit / object-position. Pure. */
@@ -40,18 +34,16 @@ export function computeFit(
   fit: string,
   position = '50% 50%',
 ): Fit {
-  if (!iw || !ih || fit === 'fill' || !fit)
-    return { x: 0, y: 0, w: ew, h: eh }
+  if (!iw || !ih || fit === 'fill' || !fit) return { x: 0, y: 0, w: ew, h: eh }
   const contain = Math.min(ew / iw, eh / ih)
   const scales: Record<string, number> = {
-    'contain': contain,
-    'cover': Math.max(ew / iw, eh / ih),
-    'none': 1,
+    contain: contain,
+    cover: Math.max(ew / iw, eh / ih),
+    none: 1,
     'scale-down': Math.min(1, contain),
   }
   const s = scales[fit]
-  if (s === undefined)
-    return { x: 0, y: 0, w: ew, h: eh }
+  if (s === undefined) return { x: 0, y: 0, w: ew, h: eh }
   const w = iw * s
   const h = ih * s
   const [px, py] = position.trim().split(/\s+/)
@@ -83,12 +75,7 @@ export class MediaSource implements BackdropSource {
 
   constructor(readonly el: MediaElement) {
     this.readStyle()
-    const events = [
-      'load',
-      'loadeddata',
-      'seeked',
-      'resize',
-    ] // of images and videos; a canvas has none
+    const events = ['load', 'loadeddata', 'seeked', 'resize'] // of images and videos; a canvas has none
     if (el instanceof HTMLVideoElement) {
       if ('requestVideoFrameCallback' in el) {
         const loop = () => {
@@ -99,8 +86,7 @@ export class MediaSource implements BackdropSource {
         }
         loop()
         this.cleanups.push(() => el.cancelVideoFrameCallback(this.vfcId))
-      }
-      else {
+      } else {
         events.push('timeupdate')
       }
     }
@@ -128,14 +114,10 @@ export class MediaSource implements BackdropSource {
   getTexImageSource(): TexImageSource | null {
     const el = this.el
     const [iw, ih] = intrinsicSize(el)
-    if (!iw || !ih)
-      return null
-    if (el instanceof HTMLImageElement && !el.complete)
-      return null
-    if (el instanceof HTMLVideoElement && el.readyState < 2)
-      return null
-    if (Math.max(iw, ih) <= MAX_TEXTURE_EDGE)
-      return el
+    if (!iw || !ih) return null
+    if (el instanceof HTMLImageElement && !el.complete) return null
+    if (el instanceof HTMLVideoElement && el.readyState < 2) return null
+    if (Math.max(iw, ih) <= MAX_TEXTURE_EDGE) return el
     // oversize: downscale once per change through a 2D canvas
     const s = MAX_TEXTURE_EDGE / Math.max(iw, ih)
     this.scratch ??= document.createElement('canvas')
@@ -166,8 +148,7 @@ export class MediaSource implements BackdropSource {
   uvRect(lens: DOMRectReadOnly): UvRect | null {
     const r = this.rect
     const f = this.fit
-    if (!r || !f.w || !f.h)
-      return null
+    if (!r || !f.w || !f.h) return null
     return [
       (lens.left - r.left - f.x) / f.w,
       (lens.top - r.top - f.y) / f.h,
@@ -177,9 +158,7 @@ export class MediaSource implements BackdropSource {
   }
 
   touch(el: Element): MotionLevel {
-    return el.contains(this.el)
-      ? 2
-      : 0
+    return el.contains(this.el) ? 2 : 0
   }
 
   invalidate(): void {
@@ -192,15 +171,14 @@ export class MediaSource implements BackdropSource {
   }
 
   fail(reason: FallbackReason): void {
-    if (this.failure)
-      return
+    if (this.failure) return
     this.failure = reason
     if (reason === 'tainted') {
       if (process.env.NODE_ENV !== 'production') {
         devWarn(
-          'Backdrop media is cross-origin without CORS, so WebGL cannot read it. '
-          + 'Add crossorigin="anonymous" to the element and serve it with Access-Control-Allow-Origin. '
-          + 'Falling back to CSS backdrop-filter.',
+          'Backdrop media is cross-origin without CORS, so WebGL cannot read it. ' +
+            'Add crossorigin="anonymous" to the element and serve it with Access-Control-Allow-Origin. ' +
+            'Falling back to CSS backdrop-filter.',
         )
       }
     }
@@ -215,7 +193,7 @@ export class MediaSource implements BackdropSource {
   }
 }
 
-const registry = new Map<MediaElement, { src: MediaSource, refs: number }>()
+const registry = new Map<MediaElement, { src: MediaSource; refs: number }>()
 
 /** Shared, ref-counted media source: N lenses over one <img> upload it once. */
 export function acquireMediaSource(el: MediaElement): MediaSource {
@@ -233,8 +211,7 @@ export function acquireMediaSource(el: MediaElement): MediaSource {
 
 export function releaseMediaSource(src: MediaSource): void {
   const e = registry.get(src.el)
-  if (!e || e.src !== src)
-    return
+  if (!e || e.src !== src) return
   if (--e.refs <= 0) {
     registry.delete(src.el)
     src.dispose()

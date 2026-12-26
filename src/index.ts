@@ -14,7 +14,7 @@ export type { LiquidGlassPreferences } from './vue/usePreferences'
 
 declare module 'vue' {
   export interface GlobalComponents {
-    LiquidGlass: typeof import('./vue/LiquidGlass')['LiquidGlass']
-    LiquidGlassBackdrop: typeof import('./vue/LiquidGlassBackdrop')['LiquidGlassBackdrop']
+    LiquidGlass: (typeof import('./vue/LiquidGlass'))['LiquidGlass']
+    LiquidGlassBackdrop: (typeof import('./vue/LiquidGlassBackdrop'))['LiquidGlassBackdrop']
   }
 }

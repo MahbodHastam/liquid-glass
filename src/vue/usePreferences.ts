@@ -11,20 +11,15 @@ export type LiquidGlassPreferences = { [K in keyof UserPreferences]: Ref<boolean
  */
 export function useLiquidGlassPreferences(): LiquidGlassPreferences {
   const out = Object.fromEntries(
-    Object.entries(DEFAULT_PREFERENCES).map(([k, v]) => [
-      k,
-      ref(v),
-    ]),
+    Object.entries(DEFAULT_PREFERENCES).map(([k, v]) => [k, ref(v)]),
   ) as LiquidGlassPreferences
 
-  if (!getCurrentInstance())
-    return out
+  if (!getCurrentInstance()) return out
 
   let off: (() => void) | undefined
   onMounted(() => {
     off = preferences.subscribe((p) => {
-      for (const k of Object.keys(out) as Array<keyof UserPreferences>)
-        out[k].value = p[k]
+      for (const k of Object.keys(out) as Array<keyof UserPreferences>) out[k].value = p[k]
     })
   })
   onBeforeUnmount(() => off?.())

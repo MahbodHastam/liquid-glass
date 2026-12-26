@@ -25,8 +25,7 @@ export class Scheduler {
 
   request(): void {
     this.wanted = true
-    if (this.pending || this.paused)
-      return
+    if (this.pending || this.paused) return
     this.pending = true
     this.rafRequests++
     this.id = this.host.requestAnimationFrame(this.tick)
@@ -49,8 +48,7 @@ export class Scheduler {
   resume(): void {
     this.paused = false
     this.last = 0
-    if (this.wanted)
-      this.request()
+    if (this.wanted) this.request()
   }
 
   dispose(): void {
@@ -70,11 +68,8 @@ export class Scheduler {
     this.clearTimer()
     this.frames++
     // dt only meaningful across back-to-back frames (an animating burst); 0 otherwise
-    const dt = this.last && now - this.last < 100
-      ? now - this.last
-      : 0
+    const dt = this.last && now - this.last < 100 ? now - this.last : 0
     this.last = now
-    if (this.onFrame(now, dt))
-      this.request()
+    if (this.onFrame(now, dt)) this.request()
   }
 }

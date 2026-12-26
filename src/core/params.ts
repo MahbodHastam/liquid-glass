@@ -51,9 +51,7 @@ export const DEFAULT_PARAMS: Readonly<ResolvedParams> = Object.freeze({
 
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v))
 function num(v: unknown, fallback: number) {
-  return typeof v === 'number' && Number.isFinite(v)
-    ? v
-    : fallback
+  return typeof v === 'number' && Number.isFinite(v) ? v : fallback
 }
 
 /** Valid ranges of the numeric params; 0–1 where not listed. */
@@ -71,14 +69,11 @@ export function resolveParams(...layers: Array<GlassParams | undefined>): Resolv
     let v: unknown = d
     for (const layer of layers) {
       const next = layer?.[k as keyof GlassParams]
-      if (next !== undefined)
-        v = next
+      if (next !== undefined) v = next
     }
     if (typeof d === 'number' || (k === 'radius' && v !== 'auto'))
       v = clamp(num(v, Number(d) || 0), ...(RANGES[k] ?? [0, 1]))
-    out[k] = typeof v === 'string' || typeof v === 'number'
-      ? v
-      : d
+    out[k] = typeof v === 'string' || typeof v === 'number' ? v : d
   }
   return out as unknown as ResolvedParams
 }
@@ -133,10 +128,7 @@ export function toShaderParams(
     frost: mods.noFrost ? 0 : p.frost,
     light: p.light,
     // direction the light comes FROM, in y-down CSS space
-    lightDir: [
-      Math.cos(a),
-      Math.sin(a),
-    ],
+    lightDir: [Math.cos(a), Math.sin(a)],
     edgeGlow: p.edgeGlow,
     edgeWidth: p.edgeWidth,
     tint,
@@ -148,9 +140,8 @@ export function toShaderParams(
  * Map a blur radius in backdrop-texture pixels to dual-filter passes + sample offset.
  * Each down/up pass pair roughly doubles the effective radius.
  */
-export function blurPlan(radiusTexPx: number, maxPasses = 6): { passes: number, offset: number } {
-  if (radiusTexPx < 0.5)
-    return { passes: 0, offset: 0 }
+export function blurPlan(radiusTexPx: number, maxPasses = 6): { passes: number; offset: number } {
+  if (radiusTexPx < 0.5) return { passes: 0, offset: 0 }
   // effective radius of n passes with offset o ≈ o * 2^(n+1) - 1 (empirical, close enough under blur)
   const passes = clamp(Math.ceil(Math.log2((radiusTexPx + 1) / 1.5)) - 1, 1, maxPasses)
   const offset = clamp((radiusTexPx + 1) / 2 ** (passes + 1), 0.5, 3)
@@ -162,12 +153,10 @@ let colorCtx: CanvasRenderingContext2D | null | undefined
 /** Parse any CSS colour to premultiplied-free linear-ish sRGB 0–1 RGBA. Browser only. */
 export function parseColor(input: string): [number, number, number, number] {
   const s = input.trim().toLowerCase()
-  if (!s || s === 'transparent' || s === 'none')
-    return [0, 0, 0, 0]
+  if (!s || s === 'transparent' || s === 'none') return [0, 0, 0, 0]
   if (colorCtx === undefined) {
-    colorCtx = typeof document !== 'undefined'
-      ? document.createElement('canvas').getContext('2d')
-      : null
+    colorCtx =
+      typeof document !== 'undefined' ? document.createElement('canvas').getContext('2d') : null
   }
   let norm = s
   if (colorCtx) {
@@ -183,15 +172,15 @@ export function parseColor(input: string): [number, number, number, number] {
  * (space syntax also accepted). Anything else → transparent.
  */
 export function parseNormalizedColor(s: string): [number, number, number, number] {
-  const n = s[0] === '#' && s.length === 7
-    ? [1, 3, 5].map(i => Number.parseInt(s.slice(i, i + 2), 16))
-    : (s.match(/[\d.]+/g) ?? []).map(Number)
-  if (n.length < 3 || n.some(Number.isNaN))
-    return [0, 0, 0, 0]
-  return [
-    n[0]! / 255,
-    n[1]! / 255,
-    n[2]! / 255,
-    n[3] ?? 1,
-  ].map(v => clamp(v, 0, 1)) as [number, number, number, number]
+  const n =
+    s[0] === '#' && s.length === 7
+      ? [1, 3, 5].map((i) => Number.parseInt(s.slice(i, i + 2), 16))
+      : (s.match(/[\d.]+/g) ?? []).map(Number)
+  if (n.length < 3 || n.some(Number.isNaN)) return [0, 0, 0, 0]
+  return [n[0]! / 255, n[1]! / 255, n[2]! / 255, n[3] ?? 1].map((v) => clamp(v, 0, 1)) as [
+    number,
+    number,
+    number,
+    number,
+  ]
 }

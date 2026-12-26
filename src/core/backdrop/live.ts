@@ -118,8 +118,8 @@ export function movesTarget(a: Animation): boolean {
     const prop = (a as CSSTransition).transitionProperty
     const props = prop
       ? [prop]
-      : (a.effect as KeyframeEffect).getKeyframes().flatMap(k => Object.keys(k))
-    v = props.some(p => MOVES.test(p))
+      : (a.effect as KeyframeEffect).getKeyframes().flatMap((k) => Object.keys(k))
+    v = props.some((p) => MOVES.test(p))
     motionCache.set(a, v)
   }
   return v
@@ -127,11 +127,12 @@ export function movesTarget(a: Animation): boolean {
 
 /** Furthest any shadow in a computed box-shadow reaches past the box, in px (capped). */
 export function shadowReach(v: string): number {
-  if (!v || v === 'none')
-    return 0
+  if (!v || v === 'none') return 0
   let max = 0
   for (const one of v.split(/,(?![^(]*\))/)) {
-    const [x = 0, y = 0, blur = 0, spread = 0] = (one.replace(/\([^)]*\)/g, '').match(/-?[\d.]+px/g) ?? []).map(Number.parseFloat)
+    const [x = 0, y = 0, blur = 0, spread = 0] = (
+      one.replace(/\([^)]*\)/g, '').match(/-?[\d.]+px/g) ?? []
+    ).map(Number.parseFloat)
     max = Math.max(max, Math.abs(x) + blur + spread, Math.abs(y) + blur + spread)
   }
   return Math.min(80, Math.ceil(max))
@@ -165,14 +166,17 @@ export class LiveLayers implements LiveBackdrop {
   /** What a raster takes on this device, in ms. Unknown until the first one. */
   private cost = Infinity
 
-  constructor(private readonly root: HTMLElement, private readonly o: LiveOptions) {}
+  constructor(
+    private readonly root: HTMLElement,
+    private readonly o: LiveOptions,
+  ) {}
 
   get size(): number {
     return this.layers.length
   }
 
   get active(): boolean {
-    return this.layers.some(l => l.shown) && !this.prog?.failed
+    return this.layers.some((l) => l.shown) && !this.prog?.failed
   }
 
   // ------------------------------------------------------------ finding layers
@@ -180,38 +184,33 @@ export class LiveLayers implements LiveBackdrop {
   /** Decide which elements get their own layer, before the still part is captured without them. */
   async scan(scale: number, full: boolean): Promise<void> {
     this.scale = scale
-    const first = !this.layers.some(l => l.shown)
+    const first = !this.layers.some((l) => l.shown)
     const animated = new Set<Element>()
     for (const a of this.root.getAnimations?.({ subtree: true }) ?? []) {
       const e = a.effect as KeyframeEffect | null
-      if (e?.target && !e.pseudoElement && movesTarget(a))
-        animated.add(e.target)
+      if (e?.target && !e.pseudoElement && movesTarget(a)) animated.add(e.target)
     }
     const picked = new Set<HTMLElement>()
     const stacked: HTMLElement[] = []
-    const marked = this.o.layers
-      ? `${MARKED},${this.o.layers}`
-      : MARKED
+    const marked = this.o.layers ? `${MARKED},${this.o.layers}` : MARKED
     const walk = (parent: Element, hidden: boolean) => {
       for (const el of parent.children) {
-        if (!(el instanceof HTMLElement) || el.hasAttribute(SNAP_ATTR))
-          continue
+        if (!(el instanceof HTMLElement) || el.hasAttribute(SNAP_ATTR)) continue
         const cs = getComputedStyle(el)
-        if (cs.display === 'none')
-          continue
+        if (cs.display === 'none') continue
         const invisible = cs.visibility === 'hidden'
-        const moves = this.found.has(el)
-          || animated.has(el)
-          || el.matches(marked)
-          || cs.position === 'fixed'
-          || cs.position === 'sticky'
-          || cs.opacity === '0' // waiting to be revealed
-          || (invisible && !hidden)
-          || /transform|translate|rotate|scale|opacity/.test(cs.willChange)
+        const moves =
+          this.found.has(el) ||
+          animated.has(el) ||
+          el.matches(marked) ||
+          cs.position === 'fixed' ||
+          cs.position === 'sticky' ||
+          cs.opacity === '0' || // waiting to be revealed
+          (invisible && !hidden) ||
+          /transform|translate|rotate|scale|opacity/.test(cs.willChange)
         if (moves && picked.size < MAX_LAYERS && el.offsetWidth * el.offsetHeight > 16)
           picked.add(el)
-        else if (stackLevel(el) !== FLOW)
-          stacked.push(el)
+        else if (stackLevel(el) !== FLOW) stacked.push(el)
         walk(el, invisible)
       }
     }
@@ -222,11 +221,10 @@ export class LiveLayers implements LiveBackdrop {
     const byEl = new Map<Element, Layer>()
     for (const el of next) byEl.set(el, this.byEl.get(el) ?? this.createLayer(el))
     for (const l of this.layers) {
-      if (!byEl.has(l.el))
-        this.discard(l)
+      if (!byEl.has(l.el)) this.discard(l)
     }
     this.byEl = byEl
-    this.layers = next.map(el => byEl.get(el)!)
+    this.layers = next.map((el) => byEl.get(el)!)
     for (const l of this.layers) this.link(l, full)
 
     // Replacing a snapshot: have the new layers ready first, so nothing blinks out of the glass.
@@ -234,8 +232,7 @@ export class LiveLayers implements LiveBackdrop {
       this.rect = this.root.getBoundingClientRect()
       for (const l of this.layers) this.measure(l)
       for (const l of this.layers) {
-        if (!l.shown && this.distance(l) < NEAR_PX)
-          await this.raster(l)
+        if (!l.shown && this.distance(l) < NEAR_PX) await this.raster(l)
       }
     }
   }
@@ -258,14 +255,12 @@ export class LiveLayers implements LiveBackdrop {
     const rects = new Map<Element, DOMRect>()
     const rectOf = (el: Element) => {
       let r = rects.get(el)
-      if (!r)
-        rects.set(el, r = el.getBoundingClientRect())
+      if (!r) rects.set(el, (r = el.getBoundingClientRect()))
       return r
     }
     const inPicked = (el: Element, over: Element) => {
       for (let p = el.parentElement; p && p !== this.root; p = p.parentElement) {
-        if (picked.has(p as HTMLElement) && !p.contains(over))
-          return true
+        if (picked.has(p as HTMLElement) && !p.contains(over)) return true
       }
       return false
     }
@@ -275,16 +270,24 @@ export class LiveLayers implements LiveBackdrop {
       const near = [...stacked]
       if (stackLevel(el) < 0) {
         for (let a: Element = el; a !== this.root && a.parentElement; a = a.parentElement)
-          near.push(...Array.from(a.parentElement.children).filter(s => s instanceof HTMLElement))
+          near.push(...Array.from(a.parentElement.children).filter((s) => s instanceof HTMLElement))
       }
       for (const s of near) {
-        if (picked.size >= MAX_LAYERS)
-          return
-        if (picked.has(s) || s.hasAttribute(SNAP_ATTR))
-          continue
+        if (picked.size >= MAX_LAYERS) return
+        if (picked.has(s) || s.hasAttribute(SNAP_ATTR)) continue
         const q = rectOf(s)
-        if (q.width && q.height && q.left < r.right && q.right > r.left && q.top < r.bottom && q.bottom > r.top
-          && !s.contains(el) && !el.contains(s) && paintOrder(el, s) < 0 && !inPicked(s, el)) {
+        if (
+          q.width &&
+          q.height &&
+          q.left < r.right &&
+          q.right > r.left &&
+          q.top < r.bottom &&
+          q.bottom > r.top &&
+          !s.contains(el) &&
+          !el.contains(s) &&
+          paintOrder(el, s) < 0 &&
+          !inPicked(s, el)
+        ) {
           picked.add(s)
         }
       }
@@ -332,15 +335,11 @@ export class LiveLayers implements LiveBackdrop {
     l.pinned = position === 'fixed' || position === 'sticky'
     for (let a = l.el.parentElement; a && a !== this.root; a = a.parentElement) {
       const cs = getComputedStyle(a)
-      if (position !== 'fixed' && cs.overflow !== 'visible')
-        l.clips.push(a)
-      if (l.parent)
-        continue
+      if (position !== 'fixed' && cs.overflow !== 'visible') l.clips.push(a)
+      if (l.parent) continue
       const up = this.byEl.get(a)
-      if (up)
-        l.parent = up
-      else if (cs.opacity !== '1' || localMatrix(cs))
-        l.ups.push(cs)
+      if (up) l.parent = up
+      else if (cs.opacity !== '1' || localMatrix(cs)) l.ups.push(cs)
     }
     for (let p = l.parent; p; p = p.parent) l.pinned ||= p.pinned
     if (full) {
@@ -351,8 +350,7 @@ export class LiveLayers implements LiveBackdrop {
 
   private discard(l: Layer): void {
     l.el.removeAttribute(LAYER_ATTR)
-    if (l.tex)
-      this.trash.push(l.tex)
+    if (l.tex) this.trash.push(l.tex)
   }
 
   // ------------------------------------------------------------ following motion
@@ -369,21 +367,15 @@ export class LiveLayers implements LiveBackdrop {
       return 0
     let level: MotionLevel = 0
     for (const l of this.layers) {
-      if (!el.contains(l.el))
-        continue
+      if (!el.contains(l.el)) continue
       l.hot = HOT_FRAMES
       if (level < 2) {
-        level = this.distance(l) < NEAR_PX
-          ? 2
-          : 1
+        level = this.distance(l) < NEAR_PX ? 2 : 1
       }
     }
-    if (this.byEl.has(el) || this.found.has(el))
-      return level
+    if (this.byEl.has(el) || this.found.has(el)) return level
     const s = el.style
-    if (a
-      ? movesTarget(a)
-      : s.transform || s.translate || s.rotate || s.scale || s.opacity) {
+    if (a ? movesTarget(a) : s.transform || s.translate || s.rotate || s.scale || s.opacity) {
       this.waiting.add(el)
       return level || 1
     }
@@ -396,12 +388,10 @@ export class LiveLayers implements LiveBackdrop {
     for (const l of this.layers) {
       if (l.hot || l.pinned) {
         this.measure(l)
-        if (l.hot)
-          l.hot--
+        if (l.hot) l.hot--
       }
     }
-    if (this.waiting.size)
-      this.checkWaiting(rect)
+    if (this.waiting.size) this.checkWaiting(rect)
     this.pump()
   }
 
@@ -413,12 +403,15 @@ export class LiveLayers implements LiveBackdrop {
         continue
       }
       const r = el.getBoundingClientRect()
-      if (this.nearest([
-        r.left - rect.left,
-        r.top - rect.top,
-        r.right - rect.left,
-        r.bottom - rect.top,
-      ]) > innerHeight / 2) {
+      if (
+        this.nearest([
+          r.left - rect.left,
+          r.top - rect.top,
+          r.right - rect.left,
+          r.bottom - rect.top,
+        ]) >
+        innerHeight / 2
+      ) {
         continue
       }
       this.waiting.delete(el)
@@ -426,14 +419,12 @@ export class LiveLayers implements LiveBackdrop {
       // items of one list tend to animate alike; one new snapshot then covers all of them
       if (el.className) {
         for (const s of el.parentElement?.children ?? []) {
-          if (s.className === el.className)
-            this.found.add(s)
+          if (s.className === el.className) this.found.add(s)
         }
       }
       any = true
     }
-    if (any)
-      this.o.onDiscover()
+    if (any) this.o.onDiscover()
   }
 
   private measure(l: Layer): void {
@@ -444,31 +435,30 @@ export class LiveLayers implements LiveBackdrop {
     const y = r.top - root.top
     l.w = el.offsetWidth
     l.h = el.offsetHeight
-    l.alpha = cs.visibility === 'visible'
-      ? Number(cs.opacity) * (l.parent?.alpha ?? 1)
-      : 0
+    l.alpha = cs.visibility === 'visible' ? Number(cs.opacity) * (l.parent?.alpha ?? 1) : 0
     // ancestors' rotation and scale; their translation is already in the rect
     let up = l.parent?.linear ?? null
     for (let i = l.ups.length - 1; i >= 0; i--) {
       l.alpha *= Number(l.ups[i]!.opacity)
       const m = localMatrix(l.ups[i]!)
-      if (m)
-        up = up?.multiply(m) ?? m
+      if (m) up = up?.multiply(m) ?? m
     }
     const own = localMatrix(cs)
-    const m = own && up
-      ? up.multiply(own)
-      : own ?? up
+    const m = own && up ? up.multiply(own) : (own ?? up)
     l.linear = m && new DOMMatrix([m.a, m.b, m.c, m.d, 0, 0])
-    const placed = place(l.w, l.h, {
-      x,
-      y,
-      width: r.width,
-      height: r.height,
-    }, m)
+    const placed = place(
+      l.w,
+      l.h,
+      {
+        x,
+        y,
+        width: r.width,
+        height: r.height,
+      },
+      m,
+    )
     l.m = placed?.m ?? null
-    if (!placed || (placed.back && cs.backfaceVisibility === 'hidden'))
-      l.alpha = 0
+    if (!placed || (placed.back && cs.backfaceVisibility === 'hidden')) l.alpha = 0
 
     l.clip = null
     for (const c of l.clips) {
@@ -497,14 +487,10 @@ export class LiveLayers implements LiveBackdrop {
     l.bounds = [
       x - left,
       y - top,
-      x + r.width + (b
-        ? Math.max(0, b.x + b.width - l.w) * sx
-        : 0),
-      y + r.height + (b
-        ? Math.max(0, b.y + b.height - l.h) * sy
-        : 0),
+      x + r.width + (b ? Math.max(0, b.x + b.width - l.w) * sx : 0),
+      y + r.height + (b ? Math.max(0, b.y + b.height - l.h) * sy : 0),
     ]
-    const key = `${l.m?.map(v => v.toFixed(4))}|${l.alpha.toFixed(3)}|${l.clip}`
+    const key = `${l.m?.map((v) => v.toFixed(4))}|${l.alpha.toFixed(3)}|${l.clip}`
     if (key !== l.key) {
       l.key = key
       l.stamp++
@@ -515,8 +501,7 @@ export class LiveLayers implements LiveBackdrop {
   private nearest(b: Bounds): number {
     let min = Infinity
     for (const [lens, r] of this.regions) {
-      if (lens.visible)
-        min = Math.min(min, gap(b, r.bounds))
+      if (lens.visible) min = Math.min(min, gap(b, r.bounds))
     }
     return min
   }
@@ -550,8 +535,7 @@ export class LiveLayers implements LiveBackdrop {
     let best: Layer | null = null
     let min = innerHeight * (near ? SCREENS_NEAR : SCREENS_AHEAD)
     for (const l of this.layers) {
-      if (!l.stale || l.failed || !l.m)
-        continue
+      if (!l.stale || l.failed || !l.m) continue
       const d = this.distance(l)
       if (d < min) {
         min = d
@@ -563,14 +547,12 @@ export class LiveLayers implements LiveBackdrop {
 
   /** Rasterise what is needed, one layer per idle period, so that no frame is held up for long. */
   private async pump(): Promise<void> {
-    if (this.pumping || !this.nextRaster())
-      return
+    if (this.pumping || !this.nextRaster()) return
     this.pumping = true
     for (;;) {
       await spareTime(this.cost, () => this.disposed || !!this.nextRaster(true))
       const l = !this.disposed && this.nextRaster()
-      if (!l)
-        break
+      if (!l) break
       await this.raster(l)
       this.o.onChange()
     }
@@ -581,22 +563,20 @@ export class LiveLayers implements LiveBackdrop {
     const { el, cs } = l
     const w = el.offsetWidth
     const h = el.offsetHeight
-    if (!w || !h || !l.stale)
-      return
+    if (!w || !h || !l.stale) return
     l.stale = false
     const open = cs.overflow === 'visible'
-    const reach = Math.max(shadowReach(cs.boxShadow), open
-      ? 16 // shadows of the children
-      : 0)
+    const reach = Math.max(
+      shadowReach(cs.boxShadow),
+      open
+        ? 16 // shadows of the children
+        : 0,
+    )
     const layer: LayerBox = {
       x: -reach,
       y: -reach,
-      width: (open
-        ? Math.max(w, el.scrollWidth)
-        : w) + reach * 2,
-      height: (open
-        ? Math.max(h, el.scrollHeight)
-        : h) + reach * 2,
+      width: (open ? Math.max(w, el.scrollWidth) : w) + reach * 2,
+      height: (open ? Math.max(h, el.scrollHeight) : h) + reach * 2,
     }
     const t0 = performance.now()
     try {
@@ -611,26 +591,23 @@ export class LiveLayers implements LiveBackdrop {
         embedFonts: this.o.embedFonts,
         layer,
       })
-      if (this.disposed)
-        return
+      if (this.disposed) return
       const took = performance.now() - t0
-      this.cost = this.cost === Infinity
-        ? took
-        : (this.cost + took) / 2
-      const { canvas, box } = 'canvas' in shot
-        ? shot
-        : {
-            canvas: shot,
-            box: { x: 0, y: 0, width: w, height: h },
-          }
+      this.cost = this.cost === Infinity ? took : (this.cost + took) / 2
+      const { canvas, box } =
+        'canvas' in shot
+          ? shot
+          : {
+              canvas: shot,
+              box: { x: 0, y: 0, width: w, height: h },
+            }
       l.canvas = canvas
       l.box = box
       l.area = canvas.width * canvas.height
       l.hot = HOT_FRAMES
       l.stamp++
       this.evict()
-    }
-    catch {
+    } catch {
       l.failed = true // only this element is missing from the glass
     }
   }
@@ -639,18 +616,15 @@ export class LiveLayers implements LiveBackdrop {
   private evict(): void {
     let total = this.totalArea()
     for (const l of this.layers) {
-      if (total <= MAX_TOTAL_AREA)
-        return
-      if (!l.area || this.distance(l) <= innerHeight * SCREENS_NEAR)
-        continue
+      if (total <= MAX_TOTAL_AREA) return
+      if (!l.area || this.distance(l) <= innerHeight * SCREENS_NEAR) continue
       total -= l.area
       this.forget(l)
     }
   }
 
   private forget(l: Layer): void {
-    if (l.tex)
-      this.trash.push(l.tex)
+    if (l.tex) this.trash.push(l.tex)
     l.tex = l.canvas = null
     l.area = 0
     l.stale = true
@@ -678,8 +652,7 @@ export class LiveLayers implements LiveBackdrop {
     r.group = null
     for (const l of this.layers) {
       // layers are in paint order, so the last match is the innermost
-      if (l.el.contains(lens.canvas))
-        r.group = l
+      if (l.el.contains(lens.canvas)) r.group = l
     }
     if (lens.rect && this.rect) {
       const x = lens.rect.left - this.rect.left
@@ -695,7 +668,10 @@ export class LiveLayers implements LiveBackdrop {
   }
 
   private behind(r: Region): Layer[] {
-    return this.layers.filter(l => l.shown && l.m && l.alpha > 0.002 && (l.tex || l.canvas) && gap(l.bounds, r.bounds) < 0)
+    return this.layers.filter(
+      (l) =>
+        l.shown && l.m && l.alpha > 0.002 && (l.tex || l.canvas) && gap(l.bounds, r.bounds) < 0,
+    )
   }
 
   /**
@@ -709,20 +685,24 @@ export class LiveLayers implements LiveBackdrop {
   }
 
   changed(lens: Lens): boolean {
-    if (!this.active)
-      return false
+    if (!this.active) return false
     const r = this.region(lens)
     return signature(this.behind(r)) !== r.sig
   }
 
-  compose(gl: WebGL2RenderingContext, lens: Lens, base: WebGLTexture, passes: number, margin: number): { src: Blurrable, uv: UvRect } | null {
+  compose(
+    gl: WebGL2RenderingContext,
+    lens: Lens,
+    base: WebGLTexture,
+    passes: number,
+    margin: number,
+  ): { src: Blurrable; uv: UvRect } | null {
     if (!this.prog) {
       this.parallel = !!gl.getExtension('KHR_parallel_shader_compile')
       this.prog = createProgram(gl, LAYER_VERT, LAYER_FRAG, this.parallel)
     }
     const p = this.prog
-    if (!p || !pollProgram(gl, p, this.parallel) || p.failed || !this.rect)
-      return null
+    if (!p || !pollProgram(gl, p, this.parallel) || p.failed || !this.rect) return null
     for (const t of this.trash) gl.deleteTexture(t)
     this.trash = []
 
@@ -731,16 +711,16 @@ export class LiveLayers implements LiveBackdrop {
     const k = this.scale
     // Texels sit on a grid fixed to the page, not to the lens, so a moving lens doesn't shimmer.
     const cell = 1 << passes
-    const x0 = Math.floor(r.bounds[0] * k / cell) * cell
-    const y0 = Math.floor(r.bounds[1] * k / cell) * cell
-    const needW = (Math.ceil((r.bounds[2] - r.bounds[0]) * k / cell) + 1) * cell
-    const needH = (Math.ceil((r.bounds[3] - r.bounds[1]) * k / cell) + 1) * cell
-    const fits = (have: number, need: number) => have >= need && have <= need * 2 && have % cell === 0
+    const x0 = Math.floor((r.bounds[0] * k) / cell) * cell
+    const y0 = Math.floor((r.bounds[1] * k) / cell) * cell
+    const needW = (Math.ceil(((r.bounds[2] - r.bounds[0]) * k) / cell) + 1) * cell
+    const needH = (Math.ceil(((r.bounds[3] - r.bounds[1]) * k) / cell) + 1) * cell
+    const fits = (have: number, need: number) =>
+      have >= need && have <= need * 2 && have % cell === 0
     if (!r.target || !fits(r.w, needW) || !fits(r.h, needH)) {
       this.freeRegion(gl, r)
       r.target = createTarget(gl, needW, needH)
-      if (!r.target)
-        return null
+      if (!r.target) return null
       r.tex = r.target.tex
       r.w = needW
       r.h = needH
@@ -770,17 +750,25 @@ export class LiveLayers implements LiveBackdrop {
       gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA)
       gl.uniform4f(u.u_uv!, 0, 0, 1, 1)
       for (const l of behind) {
-        if (!l.tex)
-          continue
+        if (!l.tex) continue
         if (l.clip) {
           const [cl, ct, cr, cb] = l.clip
           const sx = Math.round(cl * k) - x0
           const sy = Math.round(ct * k) - y0
           gl.enable(gl.SCISSOR_TEST)
-          gl.scissor(sx, sy, Math.max(0, Math.round(cr * k) - x0 - sx), Math.max(0, Math.round(cb * k) - y0 - sy))
+          gl.scissor(
+            sx,
+            sy,
+            Math.max(0, Math.round(cr * k) - x0 - sx),
+            Math.max(0, Math.round(cb * k) - y0 - sy),
+          )
         }
         gl.bindTexture(gl.TEXTURE_2D, l.tex)
-        gl.uniformMatrix3fv(u.u_m!, false, clipMatrix(l.m!, l.box!, 2 * k / w, 2 * k / h, -2 * x0 / w - 1, -2 * y0 / h - 1))
+        gl.uniformMatrix3fv(
+          u.u_m!,
+          false,
+          clipMatrix(l.m!, l.box!, (2 * k) / w, (2 * k) / h, (-2 * x0) / w - 1, (-2 * y0) / h - 1),
+        )
         gl.uniform1f(u.u_alpha!, this.alphaFor(l, r.group))
         gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4)
         gl.disable(gl.SCISSOR_TEST)
@@ -798,21 +786,19 @@ export class LiveLayers implements LiveBackdrop {
       uv: [
         (x * k - x0) / w,
         (y * k - y0) / h,
-        (r.bounds[2] - r.margin - x) * k / w,
-        (r.bounds[3] - r.margin - y) * k / h,
+        ((r.bounds[2] - r.margin - x) * k) / w,
+        ((r.bounds[3] - r.margin - y) * k) / h,
       ],
     }
   }
 
   private upload(gl: WebGL2RenderingContext, l: Layer): void {
-    if (!l.canvas)
-      return
+    if (!l.canvas) return
     l.tex ??= createTexture(gl)
     gl.bindTexture(gl.TEXTURE_2D, l.tex)
     try {
       gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, l.canvas)
-    }
-    catch {
+    } catch {
       this.forget(l)
       l.failed = true
     }
@@ -823,9 +809,8 @@ export class LiveLayers implements LiveBackdrop {
 
   private freeRegion(gl: WebGL2RenderingContext | null, r: Region): void {
     if (gl) {
-      if (r.target)
-        deleteTarget(gl, r.target)
-      for (const c of r.chains.values()) c.levels.forEach(t => deleteTarget(gl, t))
+      if (r.target) deleteTarget(gl, r.target)
+      for (const c of r.chains.values()) c.levels.forEach((t) => deleteTarget(gl, t))
     }
     r.target = r.tex = null
     r.chains.clear()
@@ -834,16 +819,14 @@ export class LiveLayers implements LiveBackdrop {
 
   drop(gl: WebGL2RenderingContext | null, lens: Lens): void {
     const r = this.regions.get(lens)
-    if (r)
-      this.freeRegion(gl, r)
+    if (r) this.freeRegion(gl, r)
     this.regions.delete(lens)
   }
 
   release(gl: WebGL2RenderingContext | null): void {
     for (const r of this.regions.values()) this.freeRegion(gl, r)
     for (const l of this.layers) {
-      if (l.tex)
-        this.forget(l)
+      if (l.tex) this.forget(l)
     }
     if (gl) {
       for (const t of this.trash) gl.deleteTexture(t)
@@ -863,11 +846,18 @@ export class LiveLayers implements LiveBackdrop {
 }
 
 function signature(layers: Layer[]): string {
-  return layers.map(l => `${l.id}:${l.stamp}`).join()
+  return layers.map((l) => `${l.id}:${l.stamp}`).join()
 }
 
 /** Column-major mat3 taking the unit quad over `box` to clip space: x' = ax·X + bx, y' = ay·Y + by. */
-export function clipMatrix(m: Homography, box: LayerBox, ax: number, ay: number, bx: number, by: number): number[] {
+export function clipMatrix(
+  m: Homography,
+  box: LayerBox,
+  ax: number,
+  ay: number,
+  bx: number,
+  by: number,
+): number[] {
   const out: number[] = []
   const cols: Array<[number, number, number]> = [
     [box.width, 0, 0],
@@ -891,26 +881,30 @@ function stackLevel(el: Element): number {
   const cs = getComputedStyle(el)
   const positioned = !!cs.position && cs.position !== 'static'
   const z = Number.parseInt(cs.zIndex)
-  if (!Number.isNaN(z) && (positioned || /flex|grid/.test(getComputedStyle(el.parentElement!).display)))
+  if (
+    !Number.isNaN(z) &&
+    (positioned || /flex|grid/.test(getComputedStyle(el.parentElement!).display))
+  )
     return z
   const set = (v: string) => !!v && v !== 'none'
-  return positioned || cs.opacity.startsWith('0') || set(cs.filter) || set(cs.translate) || /transform|opacity/.test(cs.willChange) || transformList(cs)
+  return positioned ||
+    cs.opacity.startsWith('0') ||
+    set(cs.filter) ||
+    set(cs.translate) ||
+    /transform|opacity/.test(cs.willChange) ||
+    transformList(cs)
     ? 0
     : FLOW
 }
 
 function domOrder(a: Element, b: Element): number {
-  return a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING
-    ? -1
-    : 1
+  return a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1
 }
 
 /** Paint order of any two elements, judged at the level where their ancestors split. */
 export function paintOrder(a: Element, b: Element): number {
-  if (a.contains(b))
-    return -1
-  if (b.contains(a))
-    return 1
+  if (a.contains(b)) return -1
+  if (b.contains(a)) return 1
   let common = a.parentElement
   while (common && !common.contains(b)) common = common.parentElement
   // the outermost element that takes part in stacking decides for everything inside it
@@ -918,8 +912,7 @@ export function paintOrder(a: Element, b: Element): number {
     let out = FLOW
     for (let e: Element | null = el; e && e !== common; e = e.parentElement) {
       const s = stackLevel(e)
-      if (s !== FLOW)
-        out = s
+      if (s !== FLOW) out = s
     }
     return out
   }

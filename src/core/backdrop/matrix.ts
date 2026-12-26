@@ -13,22 +13,24 @@ function rotateFn(v: string): string {
  * properties (Tailwind 4 uses them), then `transform`. `translate` is left out because callers
  * take position from getBoundingClientRect. Pure; '' when there is none.
  */
-export function transformList(cs: Pick<CSSStyleDeclaration, 'rotate' | 'scale' | 'transform'>): string {
+export function transformList(
+  cs: Pick<CSSStyleDeclaration, 'rotate' | 'scale' | 'transform'>,
+): string {
   const on = (v: string | undefined) => !!v && v !== 'none'
   return [
     on(cs.rotate) && rotateFn(cs.rotate),
-    on(cs.scale) && `scale${cs.scale.split(' ').length > 2
-      ? '3d'
-      : ''}(${cs.scale.split(' ').join(',')})`,
+    on(cs.scale) &&
+      `scale${cs.scale.split(' ').length > 2 ? '3d' : ''}(${cs.scale.split(' ').join(',')})`,
     on(cs.transform) && cs.transform,
-  ].filter(Boolean).join(' ')
+  ]
+    .filter(Boolean)
+    .join(' ')
 }
 
 /** The element's own transform about its transform-origin, or null when it has none. */
 export function localMatrix(cs: CSSStyleDeclaration): DOMMatrix | null {
   const list = transformList(cs)
-  if (!list)
-    return null
+  if (!list) return null
   const [x = 0, y = 0] = cs.transformOrigin.split(' ').map(Number.parseFloat)
   return new DOMMatrix().translate(x, y).multiply(new DOMMatrix(list)).translate(-x, -y)
 }
@@ -42,7 +44,10 @@ export interface Placement {
   back: boolean
 }
 
-type MatrixLike = Pick<DOMMatrix, 'm11' | 'm12' | 'm14' | 'm21' | 'm22' | 'm24' | 'm41' | 'm42' | 'm44' | 'is2D'>
+type MatrixLike = Pick<
+  DOMMatrix,
+  'm11' | 'm12' | 'm14' | 'm21' | 'm22' | 'm24' | 'm41' | 'm42' | 'm44' | 'is2D'
+>
 
 /**
  * Where a w×h box lands, given its transform and the bounding rect the browser reports for it.
@@ -52,24 +57,16 @@ type MatrixLike = Pick<DOMMatrix, 'm11' | 'm12' | 'm14' | 'm21' | 'm22' | 'm24' 
 export function place(
   w: number,
   h: number,
-  rect: { x: number, y: number, width: number, height: number },
+  rect: { x: number; y: number; width: number; height: number },
   t: MatrixLike | null,
 ): Placement | null {
-  if (!w || !h || !rect.width || !rect.height)
-    return null
-  if (!t || (t.is2D && Math.abs(t.m12) < 1e-6 && Math.abs(t.m21) < 1e-6 && t.m11 > 0 && t.m22 > 0)) {
+  if (!w || !h || !rect.width || !rect.height) return null
+  if (
+    !t ||
+    (t.is2D && Math.abs(t.m12) < 1e-6 && Math.abs(t.m21) < 1e-6 && t.m11 > 0 && t.m22 > 0)
+  ) {
     return {
-      m: [
-        rect.width / w,
-        0,
-        rect.x,
-        0,
-        rect.height / h,
-        rect.y,
-        0,
-        0,
-        1,
-      ],
+      m: [rect.width / w, 0, rect.x, 0, rect.height / h, rect.y, 0, 0, 1],
       back: false,
     }
   }
@@ -81,23 +78,30 @@ export function place(
     [0, h],
   ] as const) {
     const q = t.m14 * x + t.m24 * y + t.m44
-    if (q <= 1e-6) // behind the camera
+    if (q <= 1e-6)
+      // behind the camera
       return null
     pts.push([(t.m11 * x + t.m21 * y + t.m41) / q, (t.m12 * x + t.m22 * y + t.m42) / q])
   }
-  const xs = pts.map(p => p[0])
-  const ys = pts.map(p => p[1])
+  const xs = pts.map((p) => p[0])
+  const ys = pts.map((p) => p[1])
   const x0 = Math.min(...xs)
   const y0 = Math.min(...ys)
   const qw = Math.max(...xs) - x0
   const qh = Math.max(...ys) - y0
-  if (qw < 1e-3 || qh < 1e-3) // edge-on
+  if (qw < 1e-3 || qh < 1e-3)
+    // edge-on
     return null
   const sx = rect.width / qw
   const sy = rect.height / qh
   const tx = rect.x - x0 * sx
   const ty = rect.y - y0 * sy
-  const [a, b, , d] = pts as [[number, number], [number, number], [number, number], [number, number]]
+  const [a, b, , d] = pts as [
+    [number, number],
+    [number, number],
+    [number, number],
+    [number, number],
+  ]
   const cross = (b[0] - a[0]) * (d[1] - a[1]) - (b[1] - a[1]) * (d[0] - a[0])
   return {
     m: [

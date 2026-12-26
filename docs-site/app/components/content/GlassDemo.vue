@@ -1,26 +1,29 @@
 <script setup lang="ts">
-const props = withDefaults(defineProps<{
-  blur?: number
-  refraction?: number
-  zoom?: number
-  aberration?: number
-  frost?: number
-  light?: number
-  tint?: string
-}>(), {
-  blur: 0,
-  refraction: 0.8,
-  zoom: 1.2,
-  aberration: 0.5,
-  frost: 0.08,
-  light: 0.2,
-  tint: 'transparent',
-  maxDpr: 1.5,
-})
+const props = withDefaults(
+  defineProps<{
+    blur?: number
+    refraction?: number
+    zoom?: number
+    aberration?: number
+    frost?: number
+    light?: number
+    tint?: string
+  }>(),
+  {
+    blur: 0,
+    refraction: 0.8,
+    zoom: 1.2,
+    aberration: 0.5,
+    frost: 0.08,
+    light: 0.2,
+    tint: 'transparent',
+    maxDpr: 1.5,
+  },
+)
 
 const root = ref<HTMLElement | null>(null)
 const canvas = ref<HTMLCanvasElement | null>(null)
-const lens = ref<{ $el?: HTMLElement, refresh?: () => Promise<void> } | null>(null)
+const lens = ref<{ $el?: HTMLElement; refresh?: () => Promise<void> } | null>(null)
 const lensEl = computed(() => lens.value?.$el ?? null)
 const source = shallowRef<HTMLCanvasElement | null>(null)
 
@@ -47,9 +50,7 @@ function paint(ctx: CanvasRenderingContext2D, w: number, h: number) {
 
   ctx.fillStyle = 'rgb(255 255 255 / 0.95)'
   for (let y = 24; y < h; y += 96) {
-    for (let x = (y / 96) % 2
-      ? stripe
-      : 0; x < w; x += stripe * 2) {
+    for (let x = (y / 96) % 2 ? stripe : 0; x < w; x += stripe * 2) {
       ctx.beginPath()
       ctx.arc(x + stripe / 2, y + 48, 6, 0, Math.PI * 2)
       ctx.fill()
@@ -69,8 +70,7 @@ onMounted(() => {
   const el = canvas.value
   const box = root.value
   const ctx = el?.getContext('2d')
-  if (!el || !box || !ctx)
-    return
+  if (!el || !box || !ctx) return
 
   // match the canvas to its CSS box so lines stay 1:1 sharp instead of being upscaled
   const draw = () => {
@@ -105,8 +105,7 @@ function onDown(e: PointerEvent) {
 }
 
 function onMove(e: PointerEvent) {
-  if (!dragging.value || !root.value || !lensEl.value)
-    return
+  if (!dragging.value || !root.value || !lensEl.value) return
   const maxX = (root.value.clientWidth - lensEl.value.offsetWidth) / 2
   const maxY = (root.value.clientHeight - lensEl.value.offsetHeight) / 2
   pos.x = Math.max(-maxX, Math.min(maxX, grab.x + e.clientX - grab.px))

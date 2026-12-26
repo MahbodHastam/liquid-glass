@@ -1,17 +1,21 @@
 import { createLiquidGlass } from '@mahbodhastam/liquid-glass'
-import { acquireMediaSource, configureRenderer, getRenderer, peekRenderer, resolveParams } from '@mahbodhastam/liquid-glass/core'
+import {
+  acquireMediaSource,
+  configureRenderer,
+  getRenderer,
+  peekRenderer,
+  resolveParams,
+} from '@mahbodhastam/liquid-glass/core'
 import { createApp, defineAsyncComponent } from 'vue'
 import App from './App.vue'
 
 // ?present=copy|bitmap for the presentation benchmark (docs/perf.md)
 const present = new URLSearchParams(location.search).get('present')
-if (present === 'copy' || present === 'bitmap')
-  configureRenderer({ present })
+if (present === 'copy' || present === 'bitmap') configureRenderer({ present })
 
-  // e2e + devtools hook
-  ;
+// e2e + devtools hook
 
-(window as any).__lg = {
+;(window as any).__lg = {
   acquireMediaSource,
   getRenderer,
   peekRenderer,
@@ -24,9 +28,9 @@ const root = new URLSearchParams(location.search).has('motion')
   : App
 
 createApp(root)
-  .use(createLiquidGlass({
-    capture: new URLSearchParams(location.search).has('nosnap')
-      ? false
-      : undefined,
-  }))
+  .use(
+    createLiquidGlass({
+      capture: new URLSearchParams(location.search).has('nosnap') ? false : undefined,
+    }),
+  )
   .mount('#app')

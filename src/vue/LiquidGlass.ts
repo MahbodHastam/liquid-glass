@@ -81,12 +81,9 @@ export const LiquidGlass = defineComponent({
       }
     })
     watch(reason, (r, prev) => {
-      if (r === 'context-lost')
-        emit('contextlost')
-      else if (prev === 'context-lost')
-        emit('contextrestored')
-      if (r && r !== 'ssr')
-        emit('fallback', r)
+      if (r === 'context-lost') emit('contextlost')
+      else if (prev === 'context-lost') emit('contextrestored')
+      if (r && r !== 'ssr') emit('fallback', r)
     })
 
     expose({ refresh, relayout, isWebGL, quality })
@@ -94,10 +91,8 @@ export const LiquidGlass = defineComponent({
     const style = computed<CSSProperties>(() => {
       const p = resolveParams(config.defaults, options.value)
       const s: CSSProperties = {}
-      if (p.radius !== 'auto')
-        s.borderRadius = `${p.radius}px`
-      if (isWebGL.value)
-        return s
+      if (p.radius !== 'auto') s.borderRadius = `${p.radius}px`
+      if (isWebGL.value) return s
       if (reason.value && SOLID_REASONS.has(reason.value)) {
         // opaque, high-contrast surface; never glass
         s.background = 'Canvas'
@@ -108,9 +103,7 @@ export const LiquidGlass = defineComponent({
       const filter = `blur(${p.blur}px) saturate(1.4)`
       s.backdropFilter = filter
       s.WebkitBackdropFilter = filter
-      s.background = p.tint !== 'transparent'
-        ? p.tint
-        : 'rgb(255 255 255 / 0.12)'
+      s.background = p.tint !== 'transparent' ? p.tint : 'rgb(255 255 255 / 0.12)'
       return s
     })
 
@@ -118,10 +111,10 @@ export const LiquidGlass = defineComponent({
       h(
         props.as,
         {
-          'ref': el,
+          ref: el,
           [LENS_ATTR]: '',
           'data-lg-state': isWebGL.value ? 'webgl' : 'fallback',
-          'style': style.value,
+          style: style.value,
         },
         slots.default?.(),
       )

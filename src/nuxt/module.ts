@@ -37,22 +37,21 @@ export default defineNuxtModule<ModuleOptions>({
     // Generated inside the app build so '#app' resolves; config is serialised, never shared mutable state.
     addPluginTemplate({
       filename: 'liquid-glass.plugin.mjs',
-      getContents: () => [
-        `import { defineNuxtPlugin } from '#app'`,
-        `import { createLiquidGlass } from '${PKG}'`,
-        `export default defineNuxtPlugin({`,
-        `  name: 'liquid-glass',`,
-        `  setup(nuxtApp) {`,
-        `    nuxtApp.vueApp.use(createLiquidGlass({`,
-        `      ...${JSON.stringify(config)},`,
-        `      components: false,`,
-        snapshot
-          ? ''
-          : `      capture: false,`,
-        `    }))`,
-        `  },`,
-        `})`,
-      ].join('\n'),
+      getContents: () =>
+        [
+          `import { defineNuxtPlugin } from '#app'`,
+          `import { createLiquidGlass } from '${PKG}'`,
+          `export default defineNuxtPlugin({`,
+          `  name: 'liquid-glass',`,
+          `  setup(nuxtApp) {`,
+          `    nuxtApp.vueApp.use(createLiquidGlass({`,
+          `      ...${JSON.stringify(config)},`,
+          `      components: false,`,
+          snapshot ? '' : `      capture: false,`,
+          `    }))`,
+          `  },`,
+          `})`,
+        ].join('\n'),
     })
 
     // ship as ESM source through the app bundler (keeps tree-shaking + SSR externals sane)
@@ -61,6 +60,10 @@ export default defineNuxtModule<ModuleOptions>({
 })
 
 declare module '@nuxt/schema' {
-  interface NuxtConfig { liquidGlass?: ModuleOptions }
-  interface NuxtOptions { liquidGlass?: ModuleOptions }
+  interface NuxtConfig {
+    liquidGlass?: ModuleOptions
+  }
+  interface NuxtOptions {
+    liquidGlass?: ModuleOptions
+  }
 }
