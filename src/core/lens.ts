@@ -38,6 +38,10 @@ export class Lens {
   needsMeasure = true
   sizeDirty = true
   ready = false
+  /** Time of the last draw, for the frame cap on moving backdrops. */
+  drawnAt = 0
+  /** How far the backdrop is smeared while it scrolls past, CSS px. */
+  smear: [number, number] = [0, 0]
 
   tint: [number, number, number, number] = [0, 0, 0, 0]
   pointerAngle: number | null = null

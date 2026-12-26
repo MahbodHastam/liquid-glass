@@ -9,8 +9,8 @@ const props = withDefaults(defineProps<{
   tint?: string
 }>(), {
   blur: 0,
-  refraction: 1,
-  zoom: 1.1,
+  refraction: 0.8,
+  zoom: 1.2,
   aberration: 0.5,
   frost: 0.08,
   light: 0.2,
@@ -123,6 +123,7 @@ function onUp() {
     <canvas ref="canvas" class="glass-demo__bg" aria-hidden="true" />
     <LiquidGlass
       ref="lens"
+      quality="high"
       :source="source"
       class="glass-demo__lens"
       :class="{ 'is-dragging': dragging }"

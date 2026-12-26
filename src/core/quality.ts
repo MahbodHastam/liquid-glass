@@ -8,6 +8,8 @@ export interface TierSettings {
   blurPassBias: number
   aberration: boolean
   frost: boolean
+  /** Most redraws per second when only the backdrop moves. A lens that moves itself is never capped. */
+  liveFps: number
 }
 
 export const TIERS: Record<Exclude<QualityTier, 'off'>, TierSettings> = {
@@ -16,18 +18,21 @@ export const TIERS: Record<Exclude<QualityTier, 'off'>, TierSettings> = {
     blurPassBias: 0,
     aberration: true,
     frost: true,
+    liveFps: 60,
   },
   medium: {
     dpr: 1.25,
     blurPassBias: -1,
     aberration: true,
     frost: true,
+    liveFps: 60,
   },
   low: {
     dpr: 1,
     blurPassBias: -1,
     aberration: false,
     frost: false,
+    liveFps: 30,
   },
 }
 

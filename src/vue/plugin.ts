@@ -8,15 +8,12 @@ import { LiquidGlassBackdrop } from './LiquidGlassBackdrop'
 /**
  * Vue plugin: global defaults + global component registration.
  *
- *   app.use(createLiquidGlass({ quality: 'auto', maxDpr: 1.5, defaults: { blur: 12 } }))
+ *   app.use(createLiquidGlass({ quality: 'auto', maxDpr: 1.5, defaults: { blur: 4 } }))
  */
 export function createLiquidGlass(config: LiquidGlassConfig = {}): Plugin {
   return {
     install(app) {
-      configureRenderer({
-        ...(config.maxDpr !== undefined && { maxDpr: config.maxDpr }),
-        ...(config.quality !== undefined && { quality: config.quality }),
-      })
+      configureRenderer({ maxDpr: config.maxDpr, quality: config.quality })
       app.provide(CONFIG_KEY, config)
       if (config.components !== false) {
         app.component('LiquidGlass', LiquidGlass)

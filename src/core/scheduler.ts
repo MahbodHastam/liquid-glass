@@ -16,6 +16,7 @@ export class Scheduler {
   private paused = false
   private wanted = false
   private last = 0
+  private timer: ReturnType<typeof setTimeout> | undefined
 
   constructor(
     private readonly onFrame: (now: number, dt: number) => boolean,
@@ -29,6 +30,11 @@ export class Scheduler {
     this.pending = true
     this.rafRequests++
     this.id = this.host.requestAnimationFrame(this.tick)
+  }
+
+  /** Request a frame in `ms`, unless one happens sooner. Repeated calls don't push it back. */
+  later(ms: number): void {
+    this.timer ??= setTimeout(() => this.request(), ms)
   }
 
   /** Stop scheduling (background tab). Requests made while paused run on resume. */
@@ -49,12 +55,19 @@ export class Scheduler {
 
   dispose(): void {
     this.pause()
+    this.clearTimer()
     this.wanted = false
+  }
+
+  private clearTimer(): void {
+    clearTimeout(this.timer)
+    this.timer = undefined
   }
 
   private tick = (now: number): void => {
     this.pending = false
     this.wanted = false
+    this.clearTimer()
     this.frames++
     // dt only meaningful across back-to-back frames (an animating burst); 0 otherwise
     const dt = this.last && now - this.last < 100

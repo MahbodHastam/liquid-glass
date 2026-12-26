@@ -132,5 +132,6 @@ test('capture library is only fetched for snapshot backdrops', async ({ page }) 
   await ready(page)
   // the playground uses a snapshot backdrop, so the lazy chunk loads as its own file
   expect(scripts.some(u => /snapdom/.test(u))).toBe(true)
-  expect(scripts.filter(u => /index-.*\.js/.test(u)).length).toBe(1)
+  // distinct files: Vite also preloads the entry for lazy chunks, which WebKit reports again
+  expect(new Set(scripts.filter(u => /index-.*\.js/.test(u))).size).toBe(1)
 })

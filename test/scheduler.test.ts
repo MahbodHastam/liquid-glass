@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { Scheduler } from '../src/core/scheduler'
 
 function fakeHost() {
@@ -93,6 +93,30 @@ describe('scheduler', () => {
     s.resume()
     h.flush()
     expect(frames).toBe(1)
+  })
+
+  it('later runs once, is not pushed back by repeated calls, and yields to a sooner frame', () => {
+    vi.useFakeTimers()
+    const h = fakeHost()
+    const s = new Scheduler(() => false, h.host)
+    s.later(100)
+    vi.advanceTimersByTime(60)
+    s.later(100)
+    vi.advanceTimersByTime(40)
+    expect(h.pending()).toBe(1)
+    h.flush()
+
+    s.later(100)
+    s.request()
+    h.flush()
+    vi.advanceTimersByTime(500)
+    expect(h.pending()).toBe(0)
+
+    s.later(100)
+    s.dispose()
+    vi.advanceTimersByTime(500)
+    expect(h.pending()).toBe(0)
+    vi.useRealTimers()
   })
 
   it('dispose drops pending work', () => {

@@ -73,6 +73,10 @@ function finishProgram(gl: WebGL2RenderingContext, p: Program): void {
       if (info)
         p.uniforms[info.name] = gl.getUniformLocation(p.prog, info.name)
     }
+    // Drivers finish the job on the first draw, which can take 40 ms. Get it over with now; what it
+    // leaves in the canvas is drawn over before it is shown.
+    gl.useProgram(p.prog)
+    gl.drawArrays(gl.TRIANGLES, 0, 3)
   }
   gl.detachShader(p.prog, p.vs)
   gl.detachShader(p.prog, p.fs)
@@ -83,10 +87,16 @@ function finishProgram(gl: WebGL2RenderingContext, p: Program): void {
 export function createTexture(gl: WebGL2RenderingContext, w = 0, h = 0): WebGLTexture | null {
   const t = gl.createTexture()
   gl.bindTexture(gl.TEXTURE_2D, t)
-  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR)
-  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR)
-  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE)
-  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE)
+  for (const k of [
+    'MIN_FILTER',
+    'MAG_FILTER',
+    'WRAP_S',
+    'WRAP_T',
+  ] as const) {
+    gl.texParameteri(gl.TEXTURE_2D, gl[`TEXTURE_${k}`], k < 'W'
+      ? gl.LINEAR
+      : gl.CLAMP_TO_EDGE)
+  }
   if (w && h)
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null)
   return t

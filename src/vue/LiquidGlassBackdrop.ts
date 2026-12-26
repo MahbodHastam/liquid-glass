@@ -1,9 +1,7 @@
 import type { PropType, SlotsType, VNode } from 'vue'
-import type { CaptureLoader } from '../core/backdrop/snapshot'
+import type { CaptureLoader, SnapshotSource } from '../core/backdrop/snapshot'
 import type { BackdropSource } from '../core/backdrop/types'
 import { defineComponent, h, inject, onBeforeUnmount, onMounted, provide, ref, shallowRef, watch } from 'vue'
-import { SnapshotSource } from '../core/backdrop/snapshot'
-import { devWarn } from '../core/backdrop/types'
 import { peekRenderer } from '../core/renderer'
 import { BACKDROP_KEY, CONFIG_KEY } from './context'
 import { useLiquidGlassPreferences } from './usePreferences'
@@ -11,7 +9,8 @@ import { useLiquidGlassPreferences } from './usePreferences'
 /**
  * Marks a DOM subtree as the backdrop for the <LiquidGlass> elements inside it. The subtree
  * is rasterised once (and on resize / font load / image load / refresh()), not per frame;
- * scrolling only moves each lens within the captured texture.
+ * scrolling only moves each lens within the captured texture. Elements that animate are captured
+ * on their own and composited live, so scroll reveals, transitions and tweens show in the glass.
  */
 export const LiquidGlassBackdrop = defineComponent({
   name: 'LiquidGlassBackdrop',
@@ -28,6 +27,13 @@ export const LiquidGlassBackdrop = defineComponent({
     captureScale: { type: Number },
     /** Re-capture on DOM mutations inside the backdrop (debounced). */
     observe: { type: Boolean, default: false },
+    /**
+     * Follow elements that move inside the backdrop (scroll reveals, CSS transitions and
+     * animations, GSAP and similar). They are found automatically. False keeps one still snapshot.
+     */
+    live: { type: Boolean, default: true },
+    /** Selector for elements to treat as moving, for motion that isn't found before it starts. */
+    layers: { type: String },
     /** Embed web fonts in the capture (slower, esp. Safari). */
     embedFonts: { type: Boolean, default: false },
     /** Capture even when the user has Save-Data on. */
@@ -42,25 +48,20 @@ export const LiquidGlassBackdrop = defineComponent({
     provide(BACKDROP_KEY, { source })
 
     let snap: SnapshotSource | null = null
-    let mounted = false
+    let run = 0
 
-    function start(): void {
+    async function start(): Promise<void> {
       stop()
-      const loader = props.capture ?? config.capture
-      if (!el.value)
+      // snapDOM, in a chunk that is only fetched here
+      const loader = props.capture ?? config.capture ?? (() => import('../snapdom'))
+      if (!el.value || !loader)
         return
-      if (!loader) {
-        // eslint-disable-next-line node/prefer-global/process
-        if (process.env.NODE_ENV !== 'production') {
-          devWarn(
-            '<LiquidGlassBackdrop> needs a capture backend. Install @zumer/snapdom and pass '
-            + '`capture: () => import(\'@mahbodhastam/liquid-glass/snapdom\')` to createLiquidGlass(), '
-            + 'or use <LiquidGlass :source="imgRef"> for media backdrops.',
-          )
-        }
-        return
-      }
       if (saveData.value && !props.ignoreSaveData)
+        return
+      // its own chunk: pages with only media backdrops never fetch it
+      const mine = ++run
+      const { SnapshotSource } = await import('../core/backdrop/snapshot')
+      if (mine !== run || !el.value)
         return
       snap = new SnapshotSource(el.value, {
         loader,
@@ -70,34 +71,33 @@ export const LiquidGlassBackdrop = defineComponent({
         maxEdge: () => peekRenderer()?.gl?.getParameter(0x0D33) as number | undefined,
         observeMutations: props.observe,
         embedFonts: props.embedFonts,
+        live: props.live,
+        layers: props.layers,
       })
       source.value = snap
     }
 
     function stop(): void {
+      run++
       source.value = null
       snap?.dispose()
       snap = null
     }
 
-    onMounted(() => {
-      mounted = true
-      start()
-    })
-    onBeforeUnmount(() => {
-      mounted = false
-      stop()
-    })
+    onMounted(start)
+    onBeforeUnmount(stop)
     watch(
       () => [
         props.capture,
         props.captureScale,
         props.observe,
         props.embedFonts,
+        props.live,
+        props.layers,
         props.ignoreSaveData,
         saveData.value,
       ],
-      () => mounted && start(),
+      start,
     )
 
     expose({

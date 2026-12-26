@@ -1,5 +1,5 @@
 import type { FallbackReason } from '../preferences'
-import type { BackdropSource, UvRect } from './types'
+import type { BackdropSource, MotionLevel, UvRect } from './types'
 import { devWarn, Emitter, MAX_TEXTURE_EDGE } from './types'
 
 export type MediaElement = HTMLImageElement | HTMLVideoElement | HTMLCanvasElement
@@ -80,34 +80,34 @@ export class MediaSource implements BackdropSource {
   private cleanups: Array<() => void> = []
   private vfcId = 0
   private scratch: HTMLCanvasElement | null = null
-  private disposed = false
 
   constructor(readonly el: MediaElement) {
     this.readStyle()
-    const onLoad = () => this.invalidate()
-    if (el instanceof HTMLImageElement) {
-      el.addEventListener('load', onLoad)
-      this.cleanups.push(() => el.removeEventListener('load', onLoad))
-    }
-    else if (el instanceof HTMLVideoElement) {
-      const events = ['loadeddata', 'seeked', 'resize'] as const
-      for (const ev of events) el.addEventListener(ev, onLoad)
-      this.cleanups.push(() => events.forEach(ev => el.removeEventListener(ev, onLoad)))
-      const video: HTMLVideoElement = el
-      if (typeof video.requestVideoFrameCallback === 'function') {
+    const events = [
+      'load',
+      'loadeddata',
+      'seeked',
+      'resize',
+    ] // of images and videos; a canvas has none
+    if (el instanceof HTMLVideoElement) {
+      if ('requestVideoFrameCallback' in el) {
         const loop = () => {
-          if (this.disposed)
-            return
-          this.invalidate()
-          this.vfcId = el.requestVideoFrameCallback(loop)
+          this.vfcId = el.requestVideoFrameCallback(() => {
+            this.invalidate()
+            loop()
+          })
         }
-        this.vfcId = el.requestVideoFrameCallback(loop)
+        loop()
         this.cleanups.push(() => el.cancelVideoFrameCallback(this.vfcId))
       }
       else {
-        video.addEventListener('timeupdate', onLoad)
-        this.cleanups.push(() => video.removeEventListener('timeupdate', onLoad))
+        events.push('timeupdate')
       }
+    }
+    const onLoad = () => this.invalidate()
+    for (const ev of events) {
+      el.addEventListener(ev, onLoad)
+      this.cleanups.push(() => el.removeEventListener(ev, onLoad))
     }
     if (typeof ResizeObserver !== 'undefined') {
       const ro = new ResizeObserver(() => {
@@ -176,6 +176,12 @@ export class MediaSource implements BackdropSource {
     ]
   }
 
+  touch(el: Element): MotionLevel {
+    return el.contains(this.el)
+      ? 2
+      : 0
+  }
+
   invalidate(): void {
     this.dirty = true
     this.emitter.emit()
@@ -203,7 +209,6 @@ export class MediaSource implements BackdropSource {
   }
 
   dispose(): void {
-    this.disposed = true
     for (const c of this.cleanups) c()
     this.cleanups = []
     this.emitter.clear()

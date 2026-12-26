@@ -1,6 +1,6 @@
 import { createLiquidGlass } from '@mahbodhastam/liquid-glass'
-import { configureRenderer, peekRenderer } from '@mahbodhastam/liquid-glass/core'
-import { createApp } from 'vue'
+import { acquireMediaSource, configureRenderer, getRenderer, peekRenderer, resolveParams } from '@mahbodhastam/liquid-glass/core'
+import { createApp, defineAsyncComponent } from 'vue'
 import App from './App.vue'
 
 // ?present=copy|bitmap for the presentation benchmark (docs/perf.md)
@@ -11,12 +11,22 @@ if (present === 'copy' || present === 'bitmap')
   // e2e + devtools hook
   ;
 
-(window as any).__lg = { peekRenderer }
+(window as any).__lg = {
+  acquireMediaSource,
+  getRenderer,
+  peekRenderer,
+  resolveParams,
+}
 
-createApp(App)
+// /?motion: a page full of motion. Loaded on its own so the main demo stays as it is.
+const root = new URLSearchParams(location.search).has('motion')
+  ? defineAsyncComponent(() => import('./Motion.vue'))
+  : App
+
+createApp(root)
   .use(createLiquidGlass({
     capture: new URLSearchParams(location.search).has('nosnap')
-      ? undefined
-      : () => import('@mahbodhastam/liquid-glass/snapdom'),
+      ? false
+      : undefined,
   }))
   .mount('#app')
