@@ -196,7 +196,6 @@ export class MediaSource implements BackdropSource {
       return
     this.failure = reason
     if (reason === 'tainted') {
-      // eslint-disable-next-line node/prefer-global/process
       if (process.env.NODE_ENV !== 'production') {
         devWarn(
           'Backdrop media is cross-origin without CORS, so WebGL cannot read it. '

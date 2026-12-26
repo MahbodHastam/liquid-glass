@@ -197,7 +197,6 @@ export class SnapshotSource implements BackdropSource {
       this.emitter.emit()
     }
     catch (err) {
-      // eslint-disable-next-line node/prefer-global/process
       if (process.env.NODE_ENV !== 'production')
         devWarn(`DOM snapshot failed; falling back to CSS. ${String(err)}`)
       this.fail('capture-failed')
@@ -315,7 +314,6 @@ export class SnapshotSource implements BackdropSource {
       return
     this.failure = reason
     if (reason === 'tainted') {
-      // eslint-disable-next-line node/prefer-global/process
       if (process.env.NODE_ENV !== 'production')
         devWarn('DOM snapshot contains cross-origin pixels without CORS; WebGL cannot read it. Falling back to CSS.')
     }
