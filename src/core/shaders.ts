@@ -46,25 +46,27 @@ void main() {
 
 /**
  * Glass pass. Works in lens-local CSS px (origin top-left, y down).
- * Taps per pixel: 1 (no aberration) or 3 (aberration). Defines: ABERRATION, FROST.
+ * Taps per pixel: 1 (no aberration), 3 (aberration) or 4 (motion). Defines: ABERRATION, FROST,
+ * MOTION. While moving, the smear covers the colour split at the rim, so MOTION leaves that out.
  */
 export const GLASS_FRAG = /* glsl */ `
 precision highp float;
 uniform sampler2D u_tex;      // blurred (or sharp) backdrop, row 0 = top
 uniform vec2  u_size;         // lens size, CSS px
 uniform vec4  u_uvRect;       // lens rect in backdrop UV (x, y, w, h)
-uniform float u_radius;       // corner radius, CSS px
-uniform float u_bevel;        // lens bevel band, CSS px
-uniform float u_refraction;   // max displacement, CSS px
-uniform float u_zoom;
-uniform float u_aberration;   // max R/B split, CSS px
-uniform float u_frost;
-uniform float u_light;
-uniform vec2  u_lightDir;     // unit, y down, points toward the light
-uniform float u_edgeGlow;
-uniform float u_edgeWidth;    // CSS px
 uniform vec4  u_tint;         // straight alpha
-uniform float u_opacity;
+uniform vec2  u_motion,       // smear, CSS px
+              u_lightDir;     // unit, y down, points toward the light
+uniform float u_radius,       // corner radius, CSS px
+              u_corner,       // exponent of the superellipse through the corner, 2 for a round lens
+              u_depth,        // how deep the glass is, CSS px
+              u_zoom,
+              u_aberration,   // spread of the refractive index between red and blue
+              u_frost,
+              u_light,
+              u_edgeGlow,
+              u_edgeWidth,    // CSS px
+              u_opacity;
 in vec2 v_uv;
 out vec4 o;
 
@@ -88,38 +90,61 @@ void main() {
   vec2 q = abs(c) - half_ + r;
   float d = length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - r;
 
-  // analytic, smooth outward normal: gradient of a rounded box whose radius covers the bevel
-  float k = max(r, u_bevel);
-  vec2 g = max(abs(c) - half_ + k, 0.0) * sign(c);
-  float glen = length(g);
-  vec2 n = glen > 1e-4 ? g / glen : vec2(0.0);
+  // The glass is one dome from edge to edge. 'e' is 0 along its spine and 1 at the outline. In the
+  // corners it is a superellipse: at the outline it goes through the rounded corner, and further in
+  // it gets rounder, so that no crease runs from the corner to the middle.
+  float R = min(half_.x, half_.y);
+  vec2 g = max(abs(c) - half_ + R, 0.0) / R;
+  float m = max(g.x, g.y);
+  float p = mix(min(u_corner, 2.5), u_corner, m * m * m * m);
+  vec2 gp = pow(g, vec2(p));
+  float sum = gp.x + gp.y + 1e-9;
+  float e = pow(sum, 1.0 / p);
+  vec2 n = gp / max(g, 1e-4) * e / sum * sign(c); // outward: the gradient of e, times R
+  e = min(e, 1.0 - 1.0 / (R + 1.0)); // the slope is infinite at 1
+
+  // height of the dome, (1 - e^2.5)^(1 / 2.5): between a circle and a squircle. The slope is its derivative.
+  float e15 = e * sqrt(e);
+  float t = 1.0 - e15 * e;
+  float h = pow(t, 0.4);
+  vec3 N = normalize(vec3(n * u_depth / R * e15 * h / t, 1.0));
+  h = u_depth * (h + 1.0); // on a slab as deep as the dome is high
+
+  // Where light falling straight onto the glass ends up behind it, by Snell's law: refract() for red,
+  // green and blue at once. Glass bends blue more than red.
+  vec3 eta = 1.0 / (1.5 + vec3(-u_aberration, 0.0, u_aberration));
+  vec3 s = eta * N.z - sqrt(1.0 - eta * eta * (1.0 - N.z * N.z));
+  vec3 bend = s / (eta - s * N.z) * h;
 
   float aa = max(fwidth(d), 1e-4);
   float mask = clamp(0.5 - d / aa, 0.0, 1.0);
 
-  float rim = 1.0 - clamp(-d / u_bevel, 0.0, 1.0);
-  float lens = 1.0 - sqrt(max(1.0 - rim * rim, 0.0)); // quarter-circle: flat centre, steep rim
+  vec2 sp = half_ + c / u_zoom;
+  float noise = hash(floor(px));
 
-  vec2 sp = half_ + c / u_zoom + n * lens * u_refraction;
-
-#ifdef ABERRATION
-  vec2 ca = n * lens * u_aberration;
+#ifdef MOTION
+  // jittered, so that wide steps turn into fine grain and not into ghost images
+  sp += N.xy * bend.g;
+  vec3 col = vec3(0.0);
+  for (float i = noise; i < 4.0; i++)
+    col += texture(u_tex, toUv(sp + u_motion * (i * 0.25 - 0.5))).rgb * 0.25;
+#elif defined(ABERRATION)
   vec3 col = vec3(
-    texture(u_tex, toUv(sp - ca)).r,
-    texture(u_tex, toUv(sp)).g,
-    texture(u_tex, toUv(sp + ca)).b);
+    texture(u_tex, toUv(sp + N.xy * bend.r)).r,
+    texture(u_tex, toUv(sp + N.xy * bend.g)).g,
+    texture(u_tex, toUv(sp + N.xy * bend.b)).b);
 #else
-  vec3 col = texture(u_tex, toUv(sp)).rgb;
+  vec3 col = texture(u_tex, toUv(sp + N.xy * bend.g)).rgb;
 #endif
 
 #ifdef FROST
-  col += (hash(floor(px)) - 0.5) * u_frost * 0.16;
+  col += (noise - 0.5) * u_frost * 0.16;
 #endif
 
   col = mix(col, u_tint.rgb, u_tint.a);
 
   // specular rim: strong toward the light, softer on the opposite side
-  float band = 1.0 - smoothstep(0.0, 1.5 + u_bevel * 0.35, -d);
+  float band = 1.0 - smoothstep(0.0, 2.0 + R * 0.05, -d);
   float facing = dot(n, u_lightDir);
   float spec = pow(max(facing, 0.0), 3.0) + 0.35 * pow(max(-facing, 0.0), 3.0);
   col += spec * band * u_light * 1.2;
@@ -132,12 +157,14 @@ void main() {
 }`
 
 export interface GlassVariant {
-  aberration: boolean
+  aberration?: boolean
   frost: boolean
+  motion?: boolean
 }
 
+/** The source of a variant. Also identifies it: equal variants give equal strings. */
 export function glassFragSource(v: GlassVariant): string {
-  return `#version 300 es\n${v.aberration ? '#define ABERRATION\n' : ''}${v.frost ? '#define FROST\n' : ''}${GLASS_FRAG}`
+  return `#version 300 es\n${Object.entries(v).map(([k, on]) => on
+    ? `#define ${k.toUpperCase()}\n`
+    : '').join('')}${GLASS_FRAG}`
 }
-
-export const variantKey = (v: GlassVariant) => (v.aberration ? 1 : 0) | (v.frost ? 2 : 0)

@@ -6,9 +6,9 @@ import { onBeforeUnmount, onMounted, reactive, ref } from 'vue'
 
 const hero = ref<HTMLImageElement | null>(null)
 const params = reactive({
-  blur: 6,
-  refraction: 0.5,
-  zoom: 1.1,
+  blur: 0,
+  refraction: 0.8,
+  zoom: 1.2,
   aberration: 0.3,
   frost: 0.06,
   light: 0.35,
@@ -30,7 +30,7 @@ const sliders: Array<[keyof typeof params, number, number, number]> = [
   ['edgeWidth', 0, 1, 0.01],
   ['opacity', 0, 1, 0.01],
 ]
-const quality = ref<QualitySetting>('auto')
+const quality = ref<QualitySetting>('high')
 const reducedMotion = ref<ReducedMotionMode>('auto')
 const interactive = ref(true)
 const disabled = ref(false)

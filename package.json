@@ -69,16 +69,15 @@
   },
   "peerDependencies": {
     "@nuxt/kit": ">=3.13.0",
-    "@zumer/snapdom": ">=2.0.0",
     "vue": ">=3.4.0"
   },
   "peerDependenciesMeta": {
     "@nuxt/kit": {
       "optional": true
-    },
-    "@zumer/snapdom": {
-      "optional": true
     }
+  },
+  "dependencies": {
+    "@zumer/snapdom": "^3.7.6"
   },
   "devDependencies": {
     "@antfu/eslint-config": "^10.0.0",
@@ -87,7 +86,6 @@
     "@playwright/test": "^1.65.1",
     "@types/node": "^24.0.0",
     "@vue/test-utils": "^2.6.0",
-    "@zumer/snapdom": "^3.7.6",
     "esbuild": "^0.28.2",
     "eslint": "^10.15.0",
     "happy-dom": "^21.0.4",

@@ -28,7 +28,7 @@ export function glslMinifyPlugin() {
   return {
     name: 'glsl-minify',
     transform(code: string, id: string) {
-      if (!id.endsWith('shaders.ts'))
+      if (!id.endsWith('.ts'))
         return null
       return code.replace(/\/\* glsl \*\/ `([^`]*)`/g, (_, body: string) => `\`${minifyGlsl(body)}\``)
     },

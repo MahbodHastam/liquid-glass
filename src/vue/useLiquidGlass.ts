@@ -6,8 +6,8 @@ import type { GlassParams } from '../core/params'
 import type { FallbackReason, ReducedMotionMode } from '../core/preferences'
 import type { QualitySetting, QualityTier } from '../core/quality'
 import { computed, getCurrentInstance, inject, onActivated, onBeforeUnmount, onDeactivated, onMounted, onUpdated, readonly, shallowRef, toValue, watch } from 'vue'
+import { LENS_ATTR, SNAP_ATTR } from '../core/backdrop/attrs'
 import { acquireMediaSource, releaseMediaSource } from '../core/backdrop/media'
-import { LENS_ATTR, SNAP_ATTR } from '../core/backdrop/snapshot'
 import { resolveParams } from '../core/params'
 import { configureRenderer, getRenderer } from '../core/renderer'
 import { BACKDROP_KEY, CONFIG_KEY } from './context'
@@ -52,12 +52,7 @@ export function useLiquidGlass(
   const status = shallowRef<LensStatus>({ webgl: false, reason: 'ssr' })
   const tier = shallowRef<QualityTier>('high')
 
-  if (config.maxDpr !== undefined || config.quality !== undefined) {
-    configureRenderer({
-      ...(config.maxDpr !== undefined && { maxDpr: config.maxDpr }),
-      ...(config.quality !== undefined && { quality: config.quality }),
-    })
-  }
+  configureRenderer({ maxDpr: config.maxDpr, quality: config.quality })
 
   const opts = computed(() => toValue(options) ?? {})
   const params = computed(() => resolveParams(config.defaults, opts.value))

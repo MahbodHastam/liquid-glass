@@ -16,24 +16,25 @@ distortion, chromatic aberration, frost and edge lighting in Chrome, Edge, Firef
 
 **[Documentation](https://liquid-glass.bodbod.ir)**
 
-- **Real shader.** A signed distance field masks each lens, which has a quarter-circle bevel.
-  It does not use an SVG displacement filter, so Safari and Firefox render the same effect as
+- **Real refraction.** Each lens is one curved piece of glass. Light is traced through it with
+  Snell's law at every pixel, so the backdrop bends across the whole lens and folds over at the
+  rim, like Apple's Liquid Glass. It does not use an SVG displacement filter, so Safari and Firefox render the same effect as
   Chrome.
+- **Follows motion.** Scroll reveals (AOS), CSS animations, GSAP and similar show up in the glass
+  as they run. Moving elements are captured once and composited on the GPU, never captured per frame.
 - **Zero cost at idle.** Frames render on demand and the page shares one WebGL context. An idle
   page makes no `requestAnimationFrame` or GL calls.
 - **Accessible by default.** It respects `prefers-reduced-motion`, `prefers-reduced-transparency`,
   `prefers-contrast`, `forced-colors` and Save-Data.
 - **SSR-first.** The server renders a CSS `backdrop-filter` fallback and the client adds the
   WebGL canvas after mount. Hydration has no warnings and needs no `<ClientOnly>`.
-- **Small.** The main entry is under 12 KiB min+gzip. snapDOM, the optional DOM-capture
-  library, loads only when a snapshot backdrop needs it.
+- **Small.** The main entry is about 12 KiB min+gzip. snapDOM, the DOM-capture library,
+  comes with the package and loads only when a snapshot backdrop needs it.
 
 ## Install
 
 ```sh
 pnpm add @mahbodhastam/liquid-glass
-# optional, for glass over arbitrary HTML:
-pnpm add @zumer/snapdom
 ```
 
 It requires Vue 3.4 or newer. For Nuxt, it requires Nuxt 3.13 or newer, including Nuxt 4.
@@ -59,8 +60,8 @@ const hero = ref<HTMLImageElement | null>(null)
 <template>
   <section class="relative">
     <img ref="hero" src="/hero.jpg" alt="" class="absolute inset-0 size-full object-cover">
-    <LiquidGlass :source="hero" class="rounded-3xl p-6" :blur="12" :refraction="0.4">
-      <h2>Content stays real DOM</h2>
+    <LiquidGlass :source="hero" class="rounded-3xl p-6" :blur="4" :refraction="0.7">
+      <h2>Content</h2>
     </LiquidGlass>
   </section>
 </template>
@@ -88,12 +89,12 @@ in [docs/perf.md](docs/perf.md).
 ```sh
 pnpm install
 pnpm build          # tsdown builds dist: index, core, snapdom, nuxt
-pnpm dev            # Vite playground (build first; it imports dist)
+pnpm dev            # Vite playground (build first). /?motion has moving content
 pnpm dev:nuxt       # Nuxt SSR fixture
 pnpm test           # unit (Vitest + happy-dom)
 pnpm test:e2e       # real WebGL: Chromium, Firefox, WebKit, Nuxt SSR
-pnpm size           # 12 KiB min+gzip budget
-pnpm bench          # presentation benchmark
+pnpm size           # 12.5 KiB min+gzip budget
+pnpm bench          # presentation and motion benchmarks
 ```
 
 ## License

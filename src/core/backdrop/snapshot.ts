@@ -1,5 +1,8 @@
 import type { FallbackReason } from '../preferences'
-import type { BackdropSource, UvRect } from './types'
+import type { LiveLayers } from './live'
+import type { BackdropSource, MotionLevel, UvRect } from './types'
+import { LAYER_ATTR, LENS_ATTR, SNAP_ATTR } from './attrs'
+import { settled, watchScroll } from './calm'
 import { devWarn, Emitter, MAX_TEXTURE_EDGE } from './types'
 
 export interface CaptureOptions {
@@ -9,13 +12,28 @@ export interface CaptureOptions {
   exclude: string
   backgroundColor: string | null
   embedFonts: boolean
+  /**
+   * Set when `el` is a moving part of the backdrop, captured on its own. Capture it at rest
+   * (visible, opacity 1, no transform on `el` itself), windowed to this box in CSS px relative to
+   * its untransformed border box. Return the canvas with the box it covers.
+   */
+  layer?: LayerBox
 }
 
-/** Rasterise `el` into a canvas. Implemented by `@mahbodhastam/liquid-glass/snapdom`. */
-export type CaptureFn = (el: HTMLElement, opts: CaptureOptions) => Promise<HTMLCanvasElement>
+export interface LayerBox { x: number, y: number, width: number, height: number }
+
+/**
+ * Rasterise `el` into a canvas. Implemented by `@mahbodhastam/liquid-glass/snapdom`. For a `layer`
+ * capture, a bare canvas is taken to cover exactly the border box.
+ */
+export type CaptureFn = (el: HTMLElement, opts: CaptureOptions) => Promise<HTMLCanvasElement | { canvas: HTMLCanvasElement, box: LayerBox }>
 
 /** Lazy loader so the capture library is only fetched when a snapshot source is used. */
-export type CaptureLoader = () => Promise<{ capture: CaptureFn }>
+export type CaptureLoader = () => Promise<{
+  capture: CaptureFn
+  /** The backend handles `CaptureOptions.layer`. Without it, moving elements stay as captured. */
+  layers?: boolean
+}>
 
 export interface SnapshotOptions {
   loader: CaptureLoader
@@ -27,15 +45,12 @@ export interface SnapshotOptions {
   /** Re-capture on DOM mutations inside the container (debounced). Default false. */
   observeMutations?: boolean
   embedFonts?: boolean
+  /** Follow elements that move inside the container. Default true. */
+  live?: boolean
+  /** Selector for elements to treat as moving, on top of the ones found automatically. */
+  layers?: string
 }
 
-export const LENS_ATTR = 'data-lg-lens'
-/**
- * Marks a lens that renders from a <LiquidGlassBackdrop> snapshot. Only these are hidden from
- * the capture (otherwise they would refract their own image). Lenses with their own media
- * `source` are ordinary page content, so their content is part of the snapshot.
- */
-export const SNAP_ATTR = 'data-lg-snap'
 /** Ceiling even when the GPU allows more: memory grows with area, and the capture needs a 2D canvas too. */
 const MAX_EDGE_CEILING = 8192
 /** Safari/iOS refuse canvases above 16 777 216 px, so stay under it. */
@@ -81,38 +96,73 @@ function resolveBackground(el: Element | null): string | null {
 /**
  * Backdrop from a rasterised DOM subtree. The whole container is captured once, in container
  * coordinates; scrolling only moves the lens rect within that texture (no re-capture/upload).
+ * Elements that move are left out of that capture and composited on top (see LiveLayers).
  */
 export class SnapshotSource implements BackdropSource {
   failure: FallbackReason | null = null
   cssSize = { width: 0, height: 0 }
+  live: LiveLayers | null = null
   private canvas: HTMLCanvasElement | null = null
   private dirty = false
   private rect: DOMRectReadOnly | null = null
   private emitter = new Emitter()
   private cleanups: Array<() => void> = []
   private queue: CoalescingQueue
-  private capturePromise: Promise<CaptureFn> | null = null
+  private backend: ReturnType<CaptureLoader> | null = null
   private disposed = false
+  /** The next capture re-rasterises the moving parts too. */
+  private full = true
 
   constructor(readonly container: HTMLElement, private readonly opts: SnapshotOptions) {
     this.queue = new CoalescingQueue(() => this.capture())
+    watchScroll()
     this.watch()
     this.invalidate()
   }
 
   /** Resolves when the queued capture(s) finish. */
   invalidate(): Promise<void> {
+    this.full = true
+    return this.recapture()
+  }
+
+  /** Capture the still part again, keeping the rasters of moving parts that are up to date. */
+  private recapture(): Promise<void> {
     if (this.disposed || this.failure)
       return Promise.resolve()
     return this.queue.trigger()
+  }
+
+  /** Content of `nodes` changed: redo only the moving parts they are in, or the still part. */
+  private changed(nodes: Iterable<Node>): boolean {
+    let still = false
+    for (const n of nodes) still = !this.live?.restale(n) || still
+    return still
   }
 
   private async capture(): Promise<void> {
     if (this.disposed)
       return
     try {
-      this.capturePromise ??= this.opts.loader().then(m => m.capture)
-      const capture = await this.capturePromise
+      this.backend ??= this.opts.loader()
+      const { capture, layers } = await this.backend
+      if (layers && this.opts.live !== false && !this.live) {
+        const { LiveLayers } = await import('./live')
+        if (this.disposed)
+          return
+        this.live = new LiveLayers(this.container, {
+          capture,
+          layers: this.opts.layers,
+          embedFonts: this.opts.embedFonts ?? false,
+          onChange: () => this.emitter.emit(),
+          onDiscover: () => this.recapture(),
+        })
+      }
+      // Replacing a snapshot can wait; a stall in the middle of a scroll is worse than old pixels.
+      if (this.canvas)
+        await settled()
+      if (this.disposed)
+        return
       const r = this.container.getBoundingClientRect()
       if (!r.width || !r.height)
         return
@@ -124,15 +174,24 @@ export class SnapshotSource implements BackdropSource {
         edge / Math.max(r.width, r.height),
         Math.sqrt(MAX_AREA / (r.width * r.height)),
       )
-      const canvas = await capture(this.container, {
+      const { full } = this
+      this.full = false
+      // wanted scale, not the capped one: moving parts are small, so they can stay sharp on tall pages
+      await this.live?.scan((this.opts.scale ?? 0.5) * dpr, full)
+      const shot = await capture(this.container, {
         scale,
-        exclude: `[${SNAP_ATTR}]`,
+        exclude: this.live?.size
+          ? `[${SNAP_ATTR}],[${LAYER_ATTR}]`
+          : `[${SNAP_ATTR}]`,
         backgroundColor: resolveBackground(this.container),
         embedFonts: this.opts.embedFonts ?? false,
       })
       if (this.disposed)
         return
-      this.canvas = canvas
+      this.canvas = 'canvas' in shot
+        ? shot.canvas
+        : shot
+      this.live?.commit()
       this.cssSize = { width: r.width, height: r.height }
       this.dirty = true
       this.emitter.emit()
@@ -148,9 +207,9 @@ export class SnapshotSource implements BackdropSource {
   private watch(): void {
     const el = this.container
     let t: ReturnType<typeof setTimeout> | undefined
-    const debounced = (ms: number) => () => {
+    const debounced = (ms: number, fn = () => this.invalidate()) => () => {
       clearTimeout(t)
-      t = setTimeout(() => this.invalidate(), ms)
+      t = setTimeout(fn, ms)
     }
     this.cleanups.push(() => clearTimeout(t))
 
@@ -169,7 +228,11 @@ export class SnapshotSource implements BackdropSource {
     }
 
     // <img> load events don't bubble but are visible in the capture phase
-    const onLoad = debounced(100)
+    const reload = debounced(100, () => this.recapture())
+    const onLoad = (e: Event) => {
+      if (this.changed([e.target as Node]))
+        reload()
+    }
     el.addEventListener('load', onLoad, true)
     this.cleanups.push(() => el.removeEventListener('load', onLoad, true))
 
@@ -185,14 +248,21 @@ export class SnapshotSource implements BackdropSource {
     }
 
     if (this.opts.observeMutations && typeof MutationObserver !== 'undefined') {
-      const onMut = debounced(250)
+      const onMut = debounced(250, () => this.recapture())
       const mo = new MutationObserver((records) => {
-        // ignore changes made by/inside glass elements (our own canvases and state attrs)
-        if (records.some(r => !(r.target instanceof Element
-          ? r.target
-          : r.target.parentElement)?.closest(`[${LENS_ATTR}]`))) {
-          onMut()
+        const nodes = new Set<Node>()
+        for (const r of records) {
+          const at = r.target instanceof Element
+            ? r.target
+            : r.target.parentElement
+          // ignore changes made by/inside glass elements (our own canvases and state attrs), our
+          // own markers, and class/style changes that move a layer rather than repaint it
+          if (at?.closest(`[${LENS_ATTR}]`) || r.attributeName === LAYER_ATTR || (r.attributeName && at?.hasAttribute(LAYER_ATTR)))
+            continue
+          nodes.add(r.target)
         }
+        if (nodes.size && this.changed(nodes))
+          onMut()
       })
       mo.observe(el, {
         subtree: true,
@@ -216,6 +286,11 @@ export class SnapshotSource implements BackdropSource {
 
   measure(): void {
     this.rect = this.container.getBoundingClientRect()
+    this.live?.sync(this.rect)
+  }
+
+  touch(el: Element, a?: Animation): MotionLevel {
+    return this.live?.touch(el, a) ?? 0
   }
 
   uvRect(lens: DOMRectReadOnly): UvRect | null {
@@ -252,6 +327,7 @@ export class SnapshotSource implements BackdropSource {
     for (const c of this.cleanups) c()
     this.cleanups = []
     this.emitter.clear()
+    this.live?.dispose()
     this.canvas = null
   }
 }

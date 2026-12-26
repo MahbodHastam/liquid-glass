@@ -4,7 +4,7 @@ export interface GlassParams {
   radius?: number | 'auto'
   /** Backdrop blur radius in CSS px. */
   blur?: number
-  /** Edge refraction strength, 0–1. */
+  /** Depth of the glass, 0–1. Light bends across the whole lens, most at the rim. */
   refraction?: number
   /** Magnification of the backdrop, >= 1. */
   zoom?: number
@@ -24,14 +24,19 @@ export interface GlassParams {
   tint?: string
   /** Overall opacity, 0–1. */
   opacity?: number
+  /**
+   * Smear the backdrop along the scroll direction while it scrolls past, 0–1: the share of the
+   * distance moved in a frame. Hides the glass trailing the page on phones. 0 turns it off.
+   */
+  motionBlur?: number
 }
 
 export type ResolvedParams = Required<Omit<GlassParams, 'radius'>> & { radius: number | 'auto' }
 
 export const DEFAULT_PARAMS: Readonly<ResolvedParams> = Object.freeze({
   radius: 'auto',
-  blur: 12,
-  refraction: 0.3,
+  blur: 4,
+  refraction: 0.7,
   zoom: 1.1,
   aberration: 0.2,
   frost: 0.08,
@@ -41,6 +46,7 @@ export const DEFAULT_PARAMS: Readonly<ResolvedParams> = Object.freeze({
   edgeWidth: 0.25,
   tint: 'transparent',
   opacity: 1,
+  motionBlur: 0.7,
 })
 
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v))
@@ -50,37 +56,31 @@ function num(v: unknown, fallback: number) {
     : fallback
 }
 
+/** Valid ranges of the numeric params; 0–1 where not listed. */
+const RANGES: Record<string, [number, number]> = {
+  radius: [0, Infinity],
+  blur: [0, 64],
+  zoom: [1, 3],
+  lightAngle: [-Infinity, Infinity],
+}
+
 /** Merge layers of params (later wins, undefined ignored) and clamp to valid ranges. */
 export function resolveParams(...layers: Array<GlassParams | undefined>): ResolvedParams {
-  const out: Record<string, unknown> = { ...DEFAULT_PARAMS }
-  for (const layer of layers) {
-    if (!layer)
-      continue
-    for (const [k, v] of Object.entries(layer)) {
-      if (v !== undefined && k in DEFAULT_PARAMS)
-        out[k] = v
+  const out: Record<string, unknown> = {}
+  for (const [k, d] of Object.entries(DEFAULT_PARAMS)) {
+    let v: unknown = d
+    for (const layer of layers) {
+      const next = layer?.[k as keyof GlassParams]
+      if (next !== undefined)
+        v = next
     }
+    if (typeof d === 'number' || (k === 'radius' && v !== 'auto'))
+      v = clamp(num(v, Number(d) || 0), ...(RANGES[k] ?? [0, 1]))
+    out[k] = typeof v === 'string' || typeof v === 'number'
+      ? v
+      : d
   }
-  const d = DEFAULT_PARAMS
-  const r = out as ResolvedParams
-  return {
-    radius: r.radius === 'auto'
-      ? 'auto'
-      : Math.max(0, num(r.radius, 0)),
-    blur: clamp(num(r.blur, d.blur), 0, 64),
-    refraction: clamp(num(r.refraction, d.refraction), 0, 1),
-    zoom: clamp(num(r.zoom, d.zoom), 1, 3),
-    aberration: clamp(num(r.aberration, d.aberration), 0, 1),
-    frost: clamp(num(r.frost, d.frost), 0, 1),
-    light: clamp(num(r.light, d.light), 0, 1),
-    lightAngle: num(r.lightAngle, d.lightAngle),
-    edgeGlow: clamp(num(r.edgeGlow, d.edgeGlow), 0, 1),
-    edgeWidth: clamp(num(r.edgeWidth, d.edgeWidth), 0, 1),
-    tint: typeof r.tint === 'string'
-      ? r.tint
-      : d.tint,
-    opacity: clamp(num(r.opacity, d.opacity), 0, 1),
-  }
+  return out as unknown as ResolvedParams
 }
 
 /** Effect modifiers applied on top of params by preferences / quality. */

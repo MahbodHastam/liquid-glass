@@ -3,7 +3,7 @@ import type { MediaElement } from '../core/backdrop/media'
 import type { FallbackReason, ReducedMotionMode } from '../core/preferences'
 import type { QualitySetting } from '../core/quality'
 import { computed, defineComponent, h, inject, ref, watch } from 'vue'
-import { LENS_ATTR } from '../core/backdrop/snapshot'
+import { LENS_ATTR } from '../core/backdrop/attrs'
 import { resolveParams } from '../core/params'
 import { CONFIG_KEY } from './context'
 import { useLiquidGlass } from './useLiquidGlass'
@@ -46,6 +46,8 @@ export const LiquidGlass = defineComponent({
     tint: { type: String },
     /** 0–1. */
     opacity: { type: Number },
+    /** Directional blur while the backdrop scrolls past, 0–1. */
+    motionBlur: { type: Number },
     /** Refract this <img>/<video>/<canvas> (template ref) instead of an enclosing <LiquidGlassBackdrop>. */
     source: { type: Object as PropType<MediaElement | null> },
     /** Pointer-reactive highlight; disabled under reduced motion. */

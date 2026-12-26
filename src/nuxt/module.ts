@@ -1,5 +1,5 @@
 import type { LiquidGlassConfig } from '../vue/context'
-import { addComponent, addImports, addPluginTemplate, defineNuxtModule, tryResolveModule } from '@nuxt/kit'
+import { addComponent, addImports, addPluginTemplate, defineNuxtModule } from '@nuxt/kit'
 
 const PKG = '@mahbodhastam/liquid-glass'
 
@@ -7,8 +7,8 @@ export interface ModuleOptions extends Omit<LiquidGlassConfig, 'capture' | 'comp
   /** Component name prefix, e.g. 'U' → <ULiquidGlass>. Default ''. */
   prefix?: string
   /**
-   * Wire the snapDOM capture backend for <LiquidGlassBackdrop>. 'auto' (default) enables it
-   * when @zumer/snapdom is installed. It is always lazy-loaded.
+   * Snapshots for <LiquidGlassBackdrop>. Default true; the capture library is only fetched by pages
+   * that use one. 'auto' is the same as true, from when that library was installed separately.
    */
   snapshot?: boolean | 'auto'
 }
@@ -21,9 +21,9 @@ export default defineNuxtModule<ModuleOptions>({
   },
   defaults: {
     prefix: '',
-    snapshot: 'auto',
+    snapshot: true,
   },
-  async setup(options, nuxt) {
+  setup(options, nuxt) {
     const { prefix = '', snapshot, ...config } = options
 
     for (const name of ['LiquidGlass', 'LiquidGlassBackdrop']) {
@@ -33,13 +33,6 @@ export default defineNuxtModule<ModuleOptions>({
       { name: 'useLiquidGlass', from: PKG },
       { name: 'useLiquidGlassPreferences', from: PKG },
     ])
-
-    const withSnapshot = snapshot === 'auto'
-      ? !!(await tryResolveModule('@zumer/snapdom', [
-          new URL(`file://${nuxt.options.rootDir}/`),
-          new URL(import.meta.url),
-        ]))
-      : !!snapshot
 
     // Generated inside the app build so '#app' resolves; config is serialised, never shared mutable state.
     addPluginTemplate({
@@ -53,9 +46,9 @@ export default defineNuxtModule<ModuleOptions>({
         `    nuxtApp.vueApp.use(createLiquidGlass({`,
         `      ...${JSON.stringify(config)},`,
         `      components: false,`,
-        withSnapshot
-          ? `      capture: () => import('${PKG}/snapdom'),`
-          : '',
+        snapshot
+          ? ''
+          : `      capture: false,`,
         `    }))`,
         `  },`,
         `})`,

@@ -15,10 +15,10 @@ export interface LiquidGlassConfig {
   /** Default effect parameters merged under each lens's props. */
   defaults?: GlassParams
   /**
-   * Loader for the DOM snapshot backend used by <LiquidGlassBackdrop>, e.g.
-   * `() => import('@mahbodhastam/liquid-glass/snapdom')`. Omit if you only use media sources.
+   * Loader for the DOM snapshot backend used by <LiquidGlassBackdrop>. Default: snapDOM, fetched when
+   * the first backdrop mounts. False turns snapshots off; lenses in a backdrop use the CSS fallback.
    */
-  capture?: CaptureLoader
+  capture?: CaptureLoader | false
   /** Register <LiquidGlass> and <LiquidGlassBackdrop> globally. Default true. */
   components?: boolean
 }
