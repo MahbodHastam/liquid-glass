@@ -140,6 +140,43 @@ test('picks up elements that only start moving later', async ({ page }) => {
   expect((await stats(page)).uploads).toBe(uploads)
 })
 
+test('a layer is captured again when parts inside it start or stop moving', async ({ page }) => {
+  await open(page, '&plain&still')
+  // an intro: the wrapper is a layer for good, its content only until it has been revealed
+  await page.evaluate(async () => {
+    const bar = document.querySelector('[data-testid=bar]')!.getBoundingClientRect()
+    const wrap = document.createElement('div')
+    wrap.dataset.testid = 'intro'
+    wrap.style.cssText = `position:absolute;z-index:3;left:${bar.left + 40}px;top:${bar.top + 20}px;width:240px;height:140px;will-change:transform`
+    wrap.innerHTML =
+      '<div style="width:100px;height:100px;background:#16a34a;opacity:0;transform:translateY(20px)"></div>'
+    document.querySelector('.stage')!.append(wrap)
+    const r = (window as any).__lg.peekRenderer()
+    await [...r.sources.keys()].find((s) => s.live).invalidate()
+  })
+  await page.waitForTimeout(600)
+  const part = page.getByTestId('intro').locator('div')
+  await part.evaluate((el) => {
+    el.style.opacity = el.style.transform = ''
+  })
+  expect(await mismatch(page), 'revealed').toBeLessThan(EDGES)
+
+  // something else starts to move, which takes a new snapshot
+  await page.getByTestId('waapi').evaluate((el) => {
+    el.style.transform = 'translateX(10px)'
+  })
+  await page.waitForTimeout(1200)
+  await expect(part).not.toHaveAttribute('data-lg-layer')
+  expect(await mismatch(page), 'part of the wrapper').toBeLessThan(EDGES)
+
+  await part.evaluate((el) => {
+    el.style.transform = 'translateX(120px)'
+  })
+  await page.waitForTimeout(1200)
+  await expect(part).toHaveAttribute('data-lg-layer')
+  expect(await mismatch(page), 'on its own again').toBeLessThan(EDGES)
+})
+
 test('follows element.animate(), which has no DOM event of its own', async ({ page }) => {
   await open(page, '&plain&still')
   await page.evaluate(() =>

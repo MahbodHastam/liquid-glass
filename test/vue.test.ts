@@ -187,6 +187,27 @@ describe('client', () => {
     expect(peekRenderer()).toBeNull()
   })
 
+  it('types and exposes the methods on template refs', async () => {
+    const backdrop = ref<InstanceType<typeof LiquidGlassBackdrop>>()
+    const lens = ref<InstanceType<typeof LiquidGlass>>()
+    const wrapper = mount(
+      defineComponent(
+        () => () =>
+          h(LiquidGlassBackdrop, { ref: backdrop }, () => h(LiquidGlass, { ref: lens, blur: 2 })),
+      ),
+      { attachTo: document.body },
+    )
+    await nextTick()
+    // `pnpm typecheck` covers this file, so these lines check the types as well
+    const refreshed: Promise<void> = backdrop.value!.refresh()
+    await expect(refreshed).resolves.toBeUndefined()
+    const upgraded: boolean = lens.value!.isWebGL
+    expect(upgraded).toBe(false)
+    expect(lens.value!.relayout()).toBeUndefined()
+    expect(lens.value!.$el).toBeInstanceOf(HTMLElement)
+    wrapper.unmount()
+  })
+
   it('restores host inline styles it changed', async () => {
     const wrapper = mount(LiquidGlass, { attachTo: document.body })
     await nextTick()

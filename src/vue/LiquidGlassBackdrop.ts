@@ -1,6 +1,7 @@
 import type { PropType, SlotsType, VNode } from 'vue'
 import type { CaptureLoader, SnapshotSource } from '../core/backdrop/snapshot'
 import type { BackdropSource } from '../core/backdrop/types'
+import type { WithExposed } from './exposed'
 import {
   defineComponent,
   h,
@@ -16,13 +17,12 @@ import { peekRenderer } from '../core/renderer'
 import { BACKDROP_KEY, CONFIG_KEY } from './context'
 import { useLiquidGlassPreferences } from './usePreferences'
 
-/**
- * Marks a DOM subtree as the backdrop for the <LiquidGlass> elements inside it. The subtree
- * is rasterised once (and on resize / font load / image load / refresh()), not per frame;
- * scrolling only moves each lens within the captured texture. Elements that animate are captured
- * on their own and composited live, so scroll reveals, transitions and tweens show in the glass.
- */
-export const LiquidGlassBackdrop = defineComponent({
+export interface LiquidGlassBackdropExposed {
+  /** Capture everything again, moving parts included. Resolves when the new snapshot is ready. */
+  refresh: () => Promise<void>
+}
+
+const Backdrop = defineComponent({
   name: 'LiquidGlassBackdrop',
   props: {
     as: { type: String, default: 'div' },
@@ -107,10 +107,22 @@ export const LiquidGlassBackdrop = defineComponent({
       start,
     )
 
-    expose({
+    const exposed: LiquidGlassBackdropExposed = {
       refresh: () => snap?.invalidate() ?? Promise.resolve(),
-    })
+    }
+    expose(exposed)
 
     return () => h(props.as, { ref: el, 'data-lg-backdrop': '' }, slots.default?.())
   },
 })
+
+/**
+ * Marks a DOM subtree as the backdrop for the <LiquidGlass> elements inside it. The subtree
+ * is rasterised once (and on resize / font load / image load / refresh()), not per frame;
+ * scrolling only moves each lens within the captured texture. Elements that animate are captured
+ * on their own and composited live, so scroll reveals, transitions and tweens show in the glass.
+ */
+export const LiquidGlassBackdrop = Backdrop as WithExposed<
+  typeof Backdrop,
+  LiquidGlassBackdropExposed
+>
