@@ -1,7 +1,9 @@
-import type { CSSProperties, PropType, SlotsType, VNode } from 'vue'
+import type { CSSProperties, PropType, ShallowUnwrapRef, SlotsType, VNode } from 'vue'
 import type { MediaElement } from '../core/backdrop/media'
 import type { FallbackReason, ReducedMotionMode } from '../core/preferences'
 import type { QualitySetting } from '../core/quality'
+import type { WithExposed } from './exposed'
+import type { UseLiquidGlassReturn } from './useLiquidGlass'
 import { computed, defineComponent, h, inject, ref, watch } from 'vue'
 import { LENS_ATTR } from '../core/backdrop/attrs'
 import { resolveParams } from '../core/params'
@@ -10,11 +12,11 @@ import { useLiquidGlass } from './useLiquidGlass'
 
 const SOLID_REASONS = new Set<FallbackReason>(['reduced-transparency', 'contrast', 'forced-colors'])
 
-/**
- * Liquid glass surface. Server-renders a CSS backdrop-filter fallback; after mount, upgrades
- * to WebGL refraction when supported and allowed by the user's preferences.
- */
-export const LiquidGlass = defineComponent({
+export type LiquidGlassExposed = ShallowUnwrapRef<
+  Pick<UseLiquidGlassReturn, 'refresh' | 'relayout' | 'isWebGL' | 'quality'>
+>
+
+const Glass = defineComponent({
   name: 'LiquidGlass',
   inheritAttrs: true,
   props: {
@@ -120,3 +122,9 @@ export const LiquidGlass = defineComponent({
       )
   },
 })
+
+/**
+ * Liquid glass surface. Server-renders a CSS backdrop-filter fallback; after mount, upgrades
+ * to WebGL refraction when supported and allowed by the user's preferences.
+ */
+export const LiquidGlass = Glass as WithExposed<typeof Glass, LiquidGlassExposed>

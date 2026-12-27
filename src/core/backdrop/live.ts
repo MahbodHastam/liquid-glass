@@ -219,20 +219,37 @@ export class LiveLayers implements LiveBackdrop {
 
     const next = [...picked].sort(paintOrder)
     const byEl = new Map<Element, Layer>()
-    for (const el of next) byEl.set(el, this.byEl.get(el) ?? this.createLayer(el))
+    const regrouped: HTMLElement[] = []
+    for (const el of next) {
+      const known = this.byEl.get(el)
+      byEl.set(el, known ?? this.createLayer(el))
+      if (!known) regrouped.push(el)
+    }
     for (const l of this.layers) {
-      if (!byEl.has(l.el)) this.discard(l)
+      if (byEl.has(l.el)) continue
+      this.discard(l)
+      regrouped.push(l.el)
     }
     this.byEl = byEl
     this.layers = next.map((el) => byEl.get(el)!)
     for (const l of this.layers) this.link(l, full)
+    // A layer's raster leaves out the layers inside it, so it is outdated once one of those comes or
+    // goes: the element would be drawn twice, or (a reveal that has ended) not at all.
+    const outdated = new Set<Layer>()
+    for (const el of regrouped) {
+      const around = this.enclosing(el.parentElement)
+      if (!around) continue
+      around.stale = true
+      around.failed = false
+      outdated.add(around)
+    }
 
     // Replacing a snapshot: have the new layers ready first, so nothing blinks out of the glass.
     if (!first) {
       this.rect = this.root.getBoundingClientRect()
       for (const l of this.layers) this.measure(l)
       for (const l of this.layers) {
-        if (!l.shown && this.distance(l) < NEAR_PX) await this.raster(l)
+        if ((!l.shown || outdated.has(l)) && this.distance(l) < NEAR_PX) await this.raster(l)
       }
     }
   }
@@ -512,18 +529,23 @@ export class LiveLayers implements LiveBackdrop {
 
   // ------------------------------------------------------------ rasterising
 
+  /** The innermost layer that `node` is painted into, if any. */
+  private enclosing(node: Node | null): Layer | null {
+    for (let n = node; n && n !== this.root; n = n.parentNode) {
+      const l = this.byEl.get(n as Element)
+      if (l) return l
+    }
+    return null
+  }
+
   /** `node` was repainted. True if a layer covers it, so the still part is unaffected. */
   restale(node: Node): boolean {
-    for (let n: Node | null = node; n && n !== this.root; n = n.parentNode) {
-      const l = this.byEl.get(n as Element)
-      if (l) {
-        l.stale = true
-        l.failed = false
-        this.pump()
-        return true
-      }
-    }
-    return false
+    const l = this.enclosing(node)
+    if (!l) return false
+    l.stale = true
+    l.failed = false
+    this.pump()
+    return true
   }
 
   private totalArea(): number {
