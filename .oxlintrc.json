@@ -1,0 +1,29 @@
+{
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "plugins": ["eslint", "typescript", "unicorn", "oxc", "import", "vue"],
+  "categories": { "correctness": "error", "suspicious": "error" },
+  "rules": {
+    "no-console": ["error", { "allow": ["warn", "error"] }],
+    "typescript/consistent-type-imports": ["error", { "disallowTypeAnnotations": false }],
+    "prefer-const": "error",
+    "eqeqeq": ["error", "smart"],
+    "no-underscore-dangle": "off",
+    "no-shadow": "off",
+    "unicorn/consistent-function-scoping": "off",
+    "unicorn/no-array-sort": "off",
+    "unicorn/no-array-reverse": "off",
+    "import/no-unassigned-import": "off"
+  },
+  "overrides": [
+    {
+      "files": ["test/**"],
+      "plugins": ["eslint", "typescript", "unicorn", "oxc", "import", "vitest"],
+      "rules": { "vitest/require-mock-type-parameters": "off" }
+    },
+    {
+      "files": ["scripts/**", "test/**", "e2e/**", "bench/**", "**/*.config.ts"],
+      "rules": { "no-console": "off" }
+    }
+  ],
+  "ignorePatterns": ["**/dist", "**/.nuxt", "**/.output", "test-results", ".playwright-mcp"]
+}

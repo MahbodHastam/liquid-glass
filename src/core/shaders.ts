@@ -164,7 +164,7 @@ export interface GlassVariant {
 
 /** The source of a variant. Also identifies it: equal variants give equal strings. */
 export function glassFragSource(v: GlassVariant): string {
-  return `#version 300 es\n${Object.entries(v).map(([k, on]) => on
-    ? `#define ${k.toUpperCase()}\n`
-    : '').join('')}${GLASS_FRAG}`
+  return `#version 300 es\n${Object.entries(v)
+    .map(([k, on]) => (on ? `#define ${k.toUpperCase()}\n` : ''))
+    .join('')}${GLASS_FRAG}`
 }

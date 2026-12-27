@@ -61,7 +61,10 @@ export class Lens {
   private cleanups: Array<() => void> = []
   private destroyed = false
 
-  constructor(private readonly renderer: Renderer, o: LensOptions) {
+  constructor(
+    private readonly renderer: Renderer,
+    o: LensOptions,
+  ) {
     this.canvas = o.canvas
     this.host = o.host
     this.source = o.source
@@ -76,24 +79,19 @@ export class Lens {
   }
 
   get tier(): QualityTier {
-    return this.quality === 'auto'
-      ? this.renderer.autoTier
-      : this.quality
+    return this.quality === 'auto' ? this.renderer.autoTier : this.quality
   }
 
   setParams(p: ResolvedParams): void {
-    if (p.tint !== this.params.tint)
-      this.tint = parseColor(p.tint)
+    if (p.tint !== this.params.tint) this.tint = parseColor(p.tint)
     const radiusChanged = p.radius !== this.params.radius
     this.params = p
-    if (radiusChanged)
-      this.readRadius()
+    if (radiusChanged) this.readRadius()
     this.invalidate()
   }
 
   setSource(s: BackdropSource | null): void {
-    if (s === this.source)
-      return
+    if (s === this.source) return
     const prev = this.source
     this.source = s
     this.renderer.onLensSourceChange(this, prev)
@@ -112,8 +110,7 @@ export class Lens {
 
   setInteractive(v: boolean): void {
     this.interactive = v
-    if (!v)
-      this.pointerAngle = null
+    if (!v) this.pointerAngle = null
     this.invalidate()
   }
 
@@ -143,45 +140,36 @@ export class Lens {
 
   /** @internal */
   setStatus(s: LensStatus): void {
-    if (s.webgl === this.status.webgl && s.reason === this.status.reason)
-      return
+    if (s.webgl === this.status.webgl && s.reason === this.status.reason) return
     this.status = s
     this.onStatus?.(s)
   }
 
   /** @internal */
   resize(w: number, h: number): void {
-    if (w === this.cssW && h === this.cssH)
-      return
+    if (w === this.cssW && h === this.cssH) return
     this.cssW = w
     this.cssH = h
     this.sizeDirty = true
     this.needsMeasure = true
-    if (this.params.radius === 'auto')
-      this.readRadius()
+    if (this.params.radius === 'auto') this.readRadius()
     this.invalidate()
   }
 
   readRadius(): void {
-    if (this.params.radius !== 'auto' || typeof getComputedStyle === 'undefined')
-      return
+    if (this.params.radius !== 'auto' || typeof getComputedStyle === 'undefined') return
     const v = Number.parseFloat(getComputedStyle(this.host).borderTopLeftRadius)
-    this.autoRadius = Number.isFinite(v)
-      ? v
-      : 0
+    this.autoRadius = Number.isFinite(v) ? v : 0
   }
 
   get radiusPx(): number {
-    return this.params.radius === 'auto'
-      ? this.autoRadius
-      : this.params.radius
+    return this.params.radius === 'auto' ? this.autoRadius : this.params.radius
   }
 
   private attachPointer(): void {
     const host = this.host
     const move = (e: PointerEvent) => {
-      if (!this.interactive || !this.renderer.policyFor(this).allowPointer || !this.rect)
-        return
+      if (!this.interactive || !this.renderer.policyFor(this).allowPointer || !this.rect) return
       const r = this.rect
       const dx = e.clientX - (r.left + r.width / 2)
       const dy = e.clientY - (r.top + r.height / 2)
@@ -190,8 +178,7 @@ export class Lens {
       this.invalidate()
     }
     const leave = () => {
-      if (this.pointerAngle === null)
-        return
+      if (this.pointerAngle === null) return
       this.pointerAngle = null
       this.invalidate()
     }
@@ -204,8 +191,7 @@ export class Lens {
   }
 
   destroy(): void {
-    if (this.destroyed)
-      return
+    if (this.destroyed) return
     this.destroyed = true
     for (const c of this.cleanups) c()
     this.cleanups = []

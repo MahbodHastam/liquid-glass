@@ -6,24 +6,26 @@ function stats(page: Page) {
     ...(window as any).__lg.peekRenderer()?.stats,
   }))
 }
-const states = (page: Page) => page.$$eval('[data-lg-lens]', els => els.map(e => (e as HTMLElement).dataset.lgState))
+const states = (page: Page) =>
+  page.$$eval('[data-lg-lens]', (els) => els.map((e) => (e as HTMLElement).dataset.lgState))
 
 async function ready(page: Page) {
   await page.goto('/')
   // Headless Firefox on GPU-less Linux CI has no WebGL2: check the CSS fallback, then skip.
   if (page.context().browser()?.browserType().name() === 'firefox') {
-    const hasWebGL2 = await page.evaluate(() => !!document.createElement('canvas').getContext('webgl2'))
+    const hasWebGL2 = await page.evaluate(
+      () => !!document.createElement('canvas').getContext('webgl2'),
+    )
     if (!hasWebGL2) {
-      await expect.poll(() => states(page)).toEqual([
-        'fallback',
-        'fallback',
-        'fallback',
-        'fallback',
-      ])
+      await expect
+        .poll(() => states(page))
+        .toEqual(['fallback', 'fallback', 'fallback', 'fallback'])
       test.skip(true, 'Firefox has no WebGL2 in this environment')
     }
   }
-  await expect.poll(() => states(page), { timeout: 15_000 }).toEqual(['webgl', 'webgl', 'webgl', 'webgl'])
+  await expect
+    .poll(() => states(page), { timeout: 15_000 })
+    .toEqual(['webgl', 'webgl', 'webgl', 'webgl'])
 }
 
 test('all lenses upgrade to WebGL with one shared context', async ({ page }) => {
@@ -50,7 +52,7 @@ test('idle: zero rAF requests and zero draws', async ({ page }) => {
       n++
       return orig(cb)
     }
-    await new Promise(r => setTimeout(r, 1500))
+    await new Promise((r) => setTimeout(r, 1500))
     window.requestAnimationFrame = orig
     return n
   })
@@ -60,7 +62,9 @@ test('idle: zero rAF requests and zero draws', async ({ page }) => {
   expect(after.draws).toBe(before.draws)
 })
 
-test('reduced motion: still glass, idle stays at zero rAF, pointer does not redraw', async ({ page }) => {
+test('reduced motion: still glass, idle stays at zero rAF, pointer does not redraw', async ({
+  page,
+}) => {
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await ready(page)
   await page.waitForTimeout(300)
@@ -68,8 +72,7 @@ test('reduced motion: still glass, idle stays at zero rAF, pointer does not redr
   const lens = page.getByTestId('drag-lens')
   const box = (await lens.boundingBox())!
   // hover moves (no drag) would re-light an interactive lens; under reduce they must not
-  for (let i = 0; i < 10; i++)
-    await page.mouse.move(box.x + 10 + i * 20, box.y + 40)
+  for (let i = 0; i < 10; i++) await page.mouse.move(box.x + 10 + i * 20, box.y + 40)
   await page.waitForTimeout(800)
   const after = await stats(page)
   expect(after.draws).toBe(before.draws)
@@ -92,14 +95,11 @@ test('context loss falls back to CSS and restores', async ({ page }) => {
     ;(window as any).__ext = r.gl.getExtension('WEBGL_lose_context')
     ;(window as any).__ext.loseContext()
   })
-  await expect.poll(() => states(page)).toEqual([
-    'fallback',
-    'fallback',
-    'fallback',
-    'fallback',
-  ])
+  await expect.poll(() => states(page)).toEqual(['fallback', 'fallback', 'fallback', 'fallback'])
   await page.evaluate(() => (window as any).__ext.restoreContext())
-  await expect.poll(() => states(page), { timeout: 10_000 }).toEqual(['webgl', 'webgl', 'webgl', 'webgl'])
+  await expect
+    .poll(() => states(page), { timeout: 10_000 })
+    .toEqual(['webgl', 'webgl', 'webgl', 'webgl'])
 })
 
 test('forced colours and more contrast never draw glass', async ({ page, browserName }) => {
@@ -107,20 +107,10 @@ test('forced colours and more contrast never draw glass', async ({ page, browser
   await page.emulateMedia({ forcedColors: 'active' })
   await page.goto('/')
   await page.waitForTimeout(1000)
-  expect(await states(page)).toEqual([
-    'fallback',
-    'fallback',
-    'fallback',
-    'fallback',
-  ])
+  expect(await states(page)).toEqual(['fallback', 'fallback', 'fallback', 'fallback'])
   await page.emulateMedia({ forcedColors: 'none', contrast: 'more' })
   await page.waitForTimeout(300)
-  expect(await states(page)).toEqual([
-    'fallback',
-    'fallback',
-    'fallback',
-    'fallback',
-  ])
+  expect(await states(page)).toEqual(['fallback', 'fallback', 'fallback', 'fallback'])
   // runtime toggle back → glass again
   await page.emulateMedia({ contrast: 'no-preference' })
   await expect.poll(() => states(page)).toEqual(['webgl', 'webgl', 'webgl', 'webgl'])
@@ -128,10 +118,10 @@ test('forced colours and more contrast never draw glass', async ({ page, browser
 
 test('capture library is only fetched for snapshot backdrops', async ({ page }) => {
   const scripts: string[] = []
-  page.on('request', r => r.resourceType() === 'script' && scripts.push(r.url()))
+  page.on('request', (r) => r.resourceType() === 'script' && scripts.push(r.url()))
   await ready(page)
   // the playground uses a snapshot backdrop, so the lazy chunk loads as its own file
-  expect(scripts.some(u => /snapdom/.test(u))).toBe(true)
+  expect(scripts.some((u) => /snapdom/.test(u))).toBe(true)
   // distinct files: Vite also preloads the entry for lazy chunks, which WebKit reports again
-  expect(new Set(scripts.filter(u => /index-.*\.js/.test(u))).size).toBe(1)
+  expect(new Set(scripts.filter((u) => /index-.*\.js/.test(u))).size).toBe(1)
 })

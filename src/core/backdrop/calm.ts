@@ -7,14 +7,16 @@ let scrolledAt = -Infinity
 let listening = false
 
 const scrolling = () => performance.now() - scrolledAt < QUIET_MS
-const wait = (ms: number) => new Promise<void>(r => setTimeout(r, ms))
+const wait = (ms: number) => new Promise<void>((r) => setTimeout(r, ms))
 
 /** Start watching for scrolling. Safe to call repeatedly; one passive listener serves the page. */
 export function watchScroll(): void {
-  if (listening)
-    return
+  if (listening) return
   listening = true
-  addEventListener('scroll', () => (scrolledAt = performance.now()), { passive: true, capture: true })
+  addEventListener('scroll', () => (scrolledAt = performance.now()), {
+    passive: true,
+    capture: true,
+  })
 }
 
 /** Resolves once the page is not being scrolled. */
@@ -29,13 +31,14 @@ export async function settled(): Promise<void> {
  */
 export async function spareTime(cost: number, urgent: () => boolean): Promise<void> {
   for (;;) {
-    const left = typeof requestIdleCallback === 'function'
-      ? await new Promise<number>(r => requestIdleCallback(d => r(d.timeRemaining()), { timeout: 200 }))
-      : await wait(16).then(() => 0)
-    if (!scrolling() || left > cost)
-      return
+    const left =
+      typeof requestIdleCallback === 'function'
+        ? await new Promise<number>((r) =>
+            requestIdleCallback((d) => r(d.timeRemaining()), { timeout: 200 }),
+          )
+        : await wait(16).then(() => 0)
+    if (!scrolling() || left > cost) return
     await wait(BREATHER_MS)
-    if (urgent())
-      return
+    if (urgent()) return
   }
 }

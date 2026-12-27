@@ -8,11 +8,13 @@ import { createLiquidGlass, LiquidGlass, LiquidGlassBackdrop } from '../src/inde
 
 afterEach(() => vi.restoreAllMocks())
 
-const App = defineComponent(() => () =>
-  h(LiquidGlassBackdrop, null, () => [
-    h('p', 'page content'),
-    h(LiquidGlass, { radius: 24, blur: 10, class: 'card' }, () => h('h2', 'Hello')),
-  ]))
+const App = defineComponent(
+  () => () =>
+    h(LiquidGlassBackdrop, null, () => [
+      h('p', 'page content'),
+      h(LiquidGlass, { radius: 24, blur: 10, class: 'card' }, () => h('h2', 'Hello')),
+    ]),
+)
 
 describe('sSR', () => {
   it('server-renders the CSS fallback with slot content and no canvas', async () => {
@@ -32,15 +34,14 @@ describe('sSR', () => {
     document.body.appendChild(container)
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
     const error = vi.spyOn(console, 'error').mockImplementation(() => {})
-    const app = createSSRApp(App).use(createLiquidGlass({
-      capture: () => new Promise(() => {}),
-    }))
+    const app = createSSRApp(App).use(
+      createLiquidGlass({
+        capture: () => new Promise(() => {}),
+      }),
+    )
     app.mount(container)
     await nextTick()
-    const mismatch = [
-      ...warn.mock.calls,
-      ...error.mock.calls,
-    ].flat().join(' ')
+    const mismatch = [...warn.mock.calls, ...error.mock.calls].flat().join(' ')
     expect(mismatch).not.toMatch(/hydration|mismatch/i)
     app.unmount()
     container.remove()
@@ -65,17 +66,17 @@ describe('client', () => {
   it('hides only snapshot-consuming lenses from the capture', async () => {
     const img = document.createElement('img')
     const wrapper = mount(
-      defineComponent(() => () =>
-        h(LiquidGlassBackdrop, null, () => [
-          h(LiquidGlass, { class: 'nav' }, () => 'nav'),
-          h(LiquidGlass, { class: 'card', source: img }, () => 'card'),
-        ])),
+      defineComponent(
+        () => () =>
+          h(LiquidGlassBackdrop, null, () => [
+            h(LiquidGlass, { class: 'nav' }, () => 'nav'),
+            h(LiquidGlass, { class: 'card', source: img }, () => 'card'),
+          ]),
+      ),
       {
         attachTo: document.body,
         global: {
-          plugins: [
-            createLiquidGlass(),
-          ],
+          plugins: [createLiquidGlass()],
         },
       },
     )
@@ -117,27 +118,30 @@ describe('client', () => {
     }
     let observing = 0
     const RO = globalThis.ResizeObserver
-    vi.stubGlobal('ResizeObserver', class extends RO {
-      override observe(t: Element) {
-        observing++
-        super.observe(t)
-      }
+    vi.stubGlobal(
+      'ResizeObserver',
+      class extends RO {
+        override observe(t: Element) {
+          observing++
+          super.observe(t)
+        }
 
-      override unobserve(t: Element) {
-        observing--
-        super.unobserve(t)
-      }
+        override unobserve(t: Element) {
+          observing--
+          super.unobserve(t)
+        }
 
-      override disconnect() {
-        observing = 0
-        super.disconnect()
-      }
-    })
+        override disconnect() {
+          observing = 0
+          super.disconnect()
+        }
+      },
+    )
 
     const show = ref(true)
-    const Host = defineComponent(() => () => (show.value
-      ? h(LiquidGlass, { radius: 12 }, () => 'hi')
-      : null))
+    const Host = defineComponent(
+      () => () => (show.value ? h(LiquidGlass, { radius: 12 }, () => 'hi') : null),
+    )
     const wrapper = mount(Host, { attachTo: document.body })
     for (let i = 0; i < 100; i++) {
       show.value = false
@@ -166,11 +170,10 @@ describe('client', () => {
       name: 'B',
       setup: () => () => h('div', 'b'),
     })
-    const wrapper = mount(defineComponent(() => () => h(KeepAlive, null, [
-      which.value === 'a'
-        ? h(A)
-        : h(B),
-    ])), { attachTo: document.body })
+    const wrapper = mount(
+      defineComponent(() => () => h(KeepAlive, null, [which.value === 'a' ? h(A) : h(B)])),
+      { attachTo: document.body },
+    )
     await nextTick()
     expect(peekRenderer()).not.toBeNull()
     which.value = 'b'

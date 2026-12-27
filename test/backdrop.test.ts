@@ -13,8 +13,18 @@ describe('computeFit', () => {
     expect(computeFit(200, 100, 100, 100, 'contain')).toEqual({ x: 50, y: 0, w: 100, h: 100 })
   })
   it('honours object-position', () => {
-    expect(computeFit(200, 100, 100, 100, 'cover', '0% 100%')).toEqual({ x: 0, y: -100, w: 200, h: 200 })
-    expect(computeFit(200, 100, 100, 100, 'contain', '10px 0px')).toEqual({ x: 10, y: 0, w: 100, h: 100 })
+    expect(computeFit(200, 100, 100, 100, 'cover', '0% 100%')).toEqual({
+      x: 0,
+      y: -100,
+      w: 200,
+      h: 200,
+    })
+    expect(computeFit(200, 100, 100, 100, 'contain', '10px 0px')).toEqual({
+      x: 10,
+      y: 0,
+      w: 100,
+      h: 100,
+    })
   })
   it('scale-down never upscales', () => {
     expect(computeFit(400, 400, 100, 50, 'scale-down')).toEqual({ x: 150, y: 175, w: 100, h: 50 })
@@ -29,7 +39,7 @@ describe('coalescingQueue', () => {
     const q = new CoalescingQueue(async () => {
       running++
       maxRunning = Math.max(maxRunning, running)
-      await new Promise<void>(r => resolvers.push(r))
+      await new Promise<void>((r) => resolvers.push(r))
       running--
     })
     const p = q.trigger()
@@ -38,7 +48,7 @@ describe('coalescingQueue', () => {
     q.trigger()
     await Promise.resolve()
     resolvers.shift()!()
-    await new Promise(r => setTimeout(r))
+    await new Promise((r) => setTimeout(r))
     resolvers.shift()!()
     await p
     expect(q.runs).toBe(2)

@@ -20,13 +20,21 @@ export interface CaptureOptions {
   layer?: LayerBox
 }
 
-export interface LayerBox { x: number, y: number, width: number, height: number }
+export interface LayerBox {
+  x: number
+  y: number
+  width: number
+  height: number
+}
 
 /**
  * Rasterise `el` into a canvas. Implemented by `@mahbodhastam/liquid-glass/snapdom`. For a `layer`
  * capture, a bare canvas is taken to cover exactly the border box.
  */
-export type CaptureFn = (el: HTMLElement, opts: CaptureOptions) => Promise<HTMLCanvasElement | { canvas: HTMLCanvasElement, box: LayerBox }>
+export type CaptureFn = (
+  el: HTMLElement,
+  opts: CaptureOptions,
+) => Promise<HTMLCanvasElement | { canvas: HTMLCanvasElement; box: LayerBox }>
 
 /** Lazy loader so the capture library is only fetched when a snapshot source is used. */
 export type CaptureLoader = () => Promise<{
@@ -113,7 +121,10 @@ export class SnapshotSource implements BackdropSource {
   /** The next capture re-rasterises the moving parts too. */
   private full = true
 
-  constructor(readonly container: HTMLElement, private readonly opts: SnapshotOptions) {
+  constructor(
+    readonly container: HTMLElement,
+    private readonly opts: SnapshotOptions,
+  ) {
     this.queue = new CoalescingQueue(() => this.capture())
     watchScroll()
     this.watch()
@@ -128,8 +139,7 @@ export class SnapshotSource implements BackdropSource {
 
   /** Capture the still part again, keeping the rasters of moving parts that are up to date. */
   private recapture(): Promise<void> {
-    if (this.disposed || this.failure)
-      return Promise.resolve()
+    if (this.disposed || this.failure) return Promise.resolve()
     return this.queue.trigger()
   }
 
@@ -141,15 +151,13 @@ export class SnapshotSource implements BackdropSource {
   }
 
   private async capture(): Promise<void> {
-    if (this.disposed)
-      return
+    if (this.disposed) return
     try {
       this.backend ??= this.opts.loader()
       const { capture, layers } = await this.backend
       if (layers && this.opts.live !== false && !this.live) {
         const { LiveLayers } = await import('./live')
-        if (this.disposed)
-          return
+        if (this.disposed) return
         this.live = new LiveLayers(this.container, {
           capture,
           layers: this.opts.layers,
@@ -159,13 +167,10 @@ export class SnapshotSource implements BackdropSource {
         })
       }
       // Replacing a snapshot can wait; a stall in the middle of a scroll is worse than old pixels.
-      if (this.canvas)
-        await settled()
-      if (this.disposed)
-        return
+      if (this.canvas) await settled()
+      if (this.disposed) return
       const r = this.container.getBoundingClientRect()
-      if (!r.width || !r.height)
-        return
+      if (!r.width || !r.height) return
       const dpr = Math.min(globalThis.devicePixelRatio || 1, this.opts.maxDpr ?? 1.5)
       let scale = (this.opts.scale ?? 0.5) * dpr
       const edge = Math.min(this.opts.maxEdge?.() || MAX_TEXTURE_EDGE, MAX_EDGE_CEILING)
@@ -180,24 +185,17 @@ export class SnapshotSource implements BackdropSource {
       await this.live?.scan((this.opts.scale ?? 0.5) * dpr, full)
       const shot = await capture(this.container, {
         scale,
-        exclude: this.live?.size
-          ? `[${SNAP_ATTR}],[${LAYER_ATTR}]`
-          : `[${SNAP_ATTR}]`,
+        exclude: this.live?.size ? `[${SNAP_ATTR}],[${LAYER_ATTR}]` : `[${SNAP_ATTR}]`,
         backgroundColor: resolveBackground(this.container),
         embedFonts: this.opts.embedFonts ?? false,
       })
-      if (this.disposed)
-        return
-      this.canvas = 'canvas' in shot
-        ? shot.canvas
-        : shot
+      if (this.disposed) return
+      this.canvas = 'canvas' in shot ? shot.canvas : shot
       this.live?.commit()
       this.cssSize = { width: r.width, height: r.height }
       this.dirty = true
       this.emitter.emit()
-    }
-    catch (err) {
-      // eslint-disable-next-line node/prefer-global/process
+    } catch (err) {
       if (process.env.NODE_ENV !== 'production')
         devWarn(`DOM snapshot failed; falling back to CSS. ${String(err)}`)
       this.fail('capture-failed')
@@ -207,17 +205,20 @@ export class SnapshotSource implements BackdropSource {
   private watch(): void {
     const el = this.container
     let t: ReturnType<typeof setTimeout> | undefined
-    const debounced = (ms: number, fn = () => this.invalidate()) => () => {
-      clearTimeout(t)
-      t = setTimeout(fn, ms)
-    }
+    const debounced =
+      (ms: number, fn = () => this.invalidate()) =>
+      () => {
+        clearTimeout(t)
+        t = setTimeout(fn, ms)
+      }
     this.cleanups.push(() => clearTimeout(t))
 
     if (typeof ResizeObserver !== 'undefined') {
       let first = true
       const onResize = debounced(150)
       const ro = new ResizeObserver(() => {
-        if (first) { // RO fires once on observe; the constructor already captured
+        if (first) {
+          // RO fires once on observe; the constructor already captured
           first = false
           return
         }
@@ -230,8 +231,7 @@ export class SnapshotSource implements BackdropSource {
     // <img> load events don't bubble but are visible in the capture phase
     const reload = debounced(100, () => this.recapture())
     const onLoad = (e: Event) => {
-      if (this.changed([e.target as Node]))
-        reload()
+      if (this.changed([e.target as Node])) reload()
     }
     el.addEventListener('load', onLoad, true)
     this.cleanups.push(() => el.removeEventListener('load', onLoad, true))
@@ -239,8 +239,7 @@ export class SnapshotSource implements BackdropSource {
     if (typeof document !== 'undefined' && document.fonts?.status === 'loading') {
       let alive = true
       document.fonts.ready.then(() => {
-        if (alive)
-          this.invalidate()
+        if (alive) this.invalidate()
       })
       this.cleanups.push(() => {
         alive = false
@@ -252,17 +251,18 @@ export class SnapshotSource implements BackdropSource {
       const mo = new MutationObserver((records) => {
         const nodes = new Set<Node>()
         for (const r of records) {
-          const at = r.target instanceof Element
-            ? r.target
-            : r.target.parentElement
+          const at = r.target instanceof Element ? r.target : r.target.parentElement
           // ignore changes made by/inside glass elements (our own canvases and state attrs), our
           // own markers, and class/style changes that move a layer rather than repaint it
-          if (at?.closest(`[${LENS_ATTR}]`) || r.attributeName === LAYER_ATTR || (r.attributeName && at?.hasAttribute(LAYER_ATTR)))
+          if (
+            at?.closest(`[${LENS_ATTR}]`) ||
+            r.attributeName === LAYER_ATTR ||
+            (r.attributeName && at?.hasAttribute(LAYER_ATTR))
+          )
             continue
           nodes.add(r.target)
         }
-        if (nodes.size && this.changed(nodes))
-          onMut()
+        if (nodes.size && this.changed(nodes)) onMut()
       })
       mo.observe(el, {
         subtree: true,
@@ -296,8 +296,7 @@ export class SnapshotSource implements BackdropSource {
   uvRect(lens: DOMRectReadOnly): UvRect | null {
     const r = this.rect
     const { width, height } = this.cssSize
-    if (!r || !width || !height)
-      return null
+    if (!r || !width || !height) return null
     return [
       (lens.left - r.left) / width,
       (lens.top - r.top) / height,
@@ -311,13 +310,13 @@ export class SnapshotSource implements BackdropSource {
   }
 
   fail(reason: FallbackReason): void {
-    if (this.failure)
-      return
+    if (this.failure) return
     this.failure = reason
     if (reason === 'tainted') {
-      // eslint-disable-next-line node/prefer-global/process
       if (process.env.NODE_ENV !== 'production')
-        devWarn('DOM snapshot contains cross-origin pixels without CORS; WebGL cannot read it. Falling back to CSS.')
+        devWarn(
+          'DOM snapshot contains cross-origin pixels without CORS; WebGL cannot read it. Falling back to CSS.',
+        )
     }
     this.emitter.emit()
   }

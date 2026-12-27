@@ -15,7 +15,9 @@ let failed = false
 function check(name: string, bytes: number, budget: number): void {
   const ok = bytes <= budget
   failed ||= !ok
-  console.log(`${ok ? '✔' : '✘'} ${name}: ${(bytes / 1024).toFixed(2)} KiB min+gzip (budget ${budget / 1024} KiB)`)
+  console.log(
+    `${ok ? '✔' : '✘'} ${name}: ${(bytes / 1024).toFixed(2)} KiB min+gzip (budget ${budget / 1024} KiB)`,
+  )
 }
 
 const shared = {
@@ -33,16 +35,19 @@ for (const entry of entries) {
   // what loads up front, as one file
   const lazyImports: Plugin = {
     name: 'lazy',
-    setup: b => b.onResolve({ filter: /^\./ }, a => a.kind === 'dynamic-import'
-      ? { path: a.path, external: true }
-      : undefined),
+    setup: (b) =>
+      b.onResolve({ filter: /^\./ }, (a) =>
+        a.kind === 'dynamic-import' ? { path: a.path, external: true } : undefined,
+      ),
   }
-  const main = (await build({
-    ...shared,
-    entryPoints: [entry],
-    external,
-    plugins: [lazyImports],
-  })).outputFiles[0]!
+  const main = (
+    await build({
+      ...shared,
+      entryPoints: [entry],
+      external,
+      plugins: [lazyImports],
+    })
+  ).outputFiles[0]!
   check(entry, gz(main.contents), BUDGET)
   if (/snapdom\.toCanvas|from\s*["']@zumer\/snapdom/.test(main.text)) {
     console.log(`✘ ${entry} pulls in the capture library`)
@@ -58,15 +63,20 @@ for (const entry of entries) {
     metafile: true,
     outdir: 'out',
   })
-  const eager = new Set(Object.keys(metafile.outputs).filter(p => metafile.outputs[p]!.entryPoint === entry))
+  const eager = new Set(
+    Object.keys(metafile.outputs).filter((p) => metafile.outputs[p]!.entryPoint === entry),
+  )
   for (const path of eager) {
     for (const i of metafile.outputs[path]!.imports) {
-      if (i.kind === 'import-statement' && !i.external)
-        eager.add(i.path)
+      if (i.kind === 'import-statement' && !i.external) eager.add(i.path)
     }
   }
-  const lazy = outputFiles.filter(f => ![...eager].some(p => f.path.endsWith(p)))
+  const lazy = outputFiles.filter((f) => ![...eager].some((p) => f.path.endsWith(p)))
   if (lazy.length)
-    check(`  on demand (${lazy.map(f => basename(f.path).split('-')[0]).join(' + ')})`, lazy.reduce((n, f) => n + gz(f.contents), 0), LAZY_BUDGET)
+    check(
+      `  on demand (${lazy.map((f) => basename(f.path).split('-')[0]).join(' + ')})`,
+      lazy.reduce((n, f) => n + gz(f.contents), 0),
+      LAZY_BUDGET,
+    )
 }
 process.exit(failed ? 1 : 0)

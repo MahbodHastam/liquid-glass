@@ -14,17 +14,9 @@ export default defineConfig({
   dts: true,
   clean: true,
   publint: true,
-  plugins: [
-    glslMinifyPlugin(),
-  ],
+  plugins: [glslMinifyPlugin()],
   deps: {
     // peers + type-only deps; '#app' only appears in the generated Nuxt plugin
-    neverBundle: [
-      /^#/,
-      /^@nuxt\//,
-      /^@vue\//,
-      'vue',
-      /^@zumer\//,
-    ],
+    neverBundle: [/^#/, /^@nuxt\//, /^@vue\//, 'vue', /^@zumer\//],
   },
 })

@@ -39,7 +39,7 @@ export interface LiveBackdrop {
     base: WebGLTexture,
     passes: number,
     margin: number,
-  ) => { src: Blurrable, uv: UvRect } | null
+  ) => { src: Blurrable; uv: UvRect } | null
   drop: (gl: WebGL2RenderingContext | null, lens: Lens) => void
   /** Free GPU objects, or just forget them when the context is gone. */
   release: (gl: WebGL2RenderingContext | null) => void
@@ -51,7 +51,7 @@ export interface LiveBackdrop {
  */
 export interface BackdropSource {
   /** CSS-px size of what the texture covers (used to convert CSS blur radii to texels). */
-  readonly cssSize: { width: number, height: number }
+  readonly cssSize: { width: number; height: number }
   /** Set when the source cannot be used; lenses on it fall back to CSS. */
   readonly failure: FallbackReason | null
   /** Pixels to upload, or null while not ready. */

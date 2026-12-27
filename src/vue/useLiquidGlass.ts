@@ -5,7 +5,20 @@ import type { Lens, LensStatus } from '../core/lens'
 import type { GlassParams } from '../core/params'
 import type { FallbackReason, ReducedMotionMode } from '../core/preferences'
 import type { QualitySetting, QualityTier } from '../core/quality'
-import { computed, getCurrentInstance, inject, onActivated, onBeforeUnmount, onDeactivated, onMounted, onUpdated, readonly, shallowRef, toValue, watch } from 'vue'
+import {
+  computed,
+  getCurrentInstance,
+  inject,
+  onActivated,
+  onBeforeUnmount,
+  onDeactivated,
+  onMounted,
+  onUpdated,
+  readonly,
+  shallowRef,
+  toValue,
+  watch,
+} from 'vue'
 import { LENS_ATTR, SNAP_ATTR } from '../core/backdrop/attrs'
 import { acquireMediaSource, releaseMediaSource } from '../core/backdrop/media'
 import { resolveParams } from '../core/params'
@@ -57,7 +70,9 @@ export function useLiquidGlass(
   const opts = computed(() => toValue(options) ?? {})
   const params = computed(() => resolveParams(config.defaults, opts.value))
   const quality = computed<QualitySetting>(() => opts.value.quality ?? config.quality ?? 'auto')
-  const reducedMotion = computed<ReducedMotionMode>(() => opts.value.reducedMotion ?? config.reducedMotion ?? 'auto')
+  const reducedMotion = computed<ReducedMotionMode>(
+    () => opts.value.reducedMotion ?? config.reducedMotion ?? 'auto',
+  )
   // media element wins over an enclosing <LiquidGlassBackdrop>
   const source = computed<MediaElement | BackdropSource | null>(
     () => toValue(opts.value.source) ?? backdrop?.source.value ?? null,
@@ -76,24 +91,20 @@ export function useLiquidGlass(
       releaseMediaSource(media)
       media = null
     }
-    if (el && !media)
-      media = acquireMediaSource(el)
+    if (el && !media) media = acquireMediaSource(el)
     return media ?? backdrop?.source.value ?? null
   }
 
   /** A lens without its own media source renders from the enclosing snapshot, so it must not be in it. */
   function markSnapshotConsumer(): void {
-    if (!host)
-      return
-    if (backdrop && !toValue(opts.value.source))
-      host.setAttribute(SNAP_ATTR, '')
+    if (!host) return
+    if (backdrop && !toValue(opts.value.source)) host.setAttribute(SNAP_ATTR, '')
     else host.removeAttribute(SNAP_ATTR)
   }
 
   function start(): void {
     const el = toValue(target)
-    if (!isClient || !el || lens)
-      return
+    if (!isClient || !el || lens) return
     if (opts.value.disabled) {
       status.value = { webgl: false, reason: 'disabled' }
       return
@@ -146,8 +157,7 @@ export function useLiquidGlass(
         // synchronous: canvas shows in the same frame its first pixels land
         c.style.visibility = s.webgl ? 'visible' : 'hidden'
         status.value = s
-        if (lens)
-          tier.value = lens.tier
+        if (lens) tier.value = lens.tier
       },
     })
     tier.value = lens.tier
@@ -172,8 +182,7 @@ export function useLiquidGlass(
 
   function restart(): void {
     stop()
-    if (mounted)
-      start()
+    if (mounted) start()
   }
 
   if (getCurrentInstance()) {
@@ -182,8 +191,7 @@ export function useLiquidGlass(
       start()
     })
     onActivated(() => {
-      if (!mounted)
-        return
+      if (!mounted) return
       start()
     })
     onDeactivated(stop)
@@ -195,23 +203,35 @@ export function useLiquidGlass(
     })
   }
 
-  watch(() => toValue(target), (el) => {
-    if (mounted && el !== host)
-      restart()
-  }, { flush: 'post' })
-  watch(() => !!opts.value.disabled, () => mounted && restart())
-  watch(params, p => lens?.setParams(p))
+  watch(
+    () => toValue(target),
+    (el) => {
+      if (mounted && el !== host) restart()
+    },
+    { flush: 'post' },
+  )
+  watch(
+    () => !!opts.value.disabled,
+    () => mounted && restart(),
+  )
+  watch(params, (p) => lens?.setParams(p))
   watch(quality, (q) => {
     lens?.setQuality(q)
-    if (lens)
-      tier.value = lens.tier
+    if (lens) tier.value = lens.tier
   })
-  watch(reducedMotion, m => lens?.setReducedMotion(m))
-  watch(() => !!opts.value.interactive, v => lens?.setInteractive(v))
-  watch(source, () => {
-    markSnapshotConsumer()
-    lens?.setSource(resolveSource())
-  }, { flush: 'post' })
+  watch(reducedMotion, (m) => lens?.setReducedMotion(m))
+  watch(
+    () => !!opts.value.interactive,
+    (v) => lens?.setInteractive(v),
+  )
+  watch(
+    source,
+    () => {
+      markSnapshotConsumer()
+      lens?.setSource(resolveSource())
+    },
+    { flush: 'post' },
+  )
 
   return {
     isWebGL: readonly(computed(() => status.value.webgl)),

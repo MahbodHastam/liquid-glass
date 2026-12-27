@@ -12,20 +12,22 @@ export default defineConfig({
   },
   webServer: [
     {
-      command: 'pnpm --filter playground build && pnpm --filter playground preview --port 4173 --strictPort',
+      command:
+        'pnpm --filter playground build && pnpm --filter playground preview --port 4173 --strictPort',
       url: vite,
       reuseExistingServer: !process.env.CI,
       timeout: 120_000,
     },
     {
-      command: 'pnpm --filter playground-nuxt build && PORT=3000 node playground-nuxt/.output/server/index.mjs',
+      command:
+        'pnpm --filter playground-nuxt build && PORT=3000 node playground-nuxt/.output/server/index.mjs',
       url: nuxt,
       reuseExistingServer: !process.env.CI,
       timeout: 180_000,
     },
   ],
   projects: [
-    ...(['Desktop Chrome', 'Desktop Firefox', 'Desktop Safari'] as const).map(d => ({
+    ...(['Desktop Chrome', 'Desktop Firefox', 'Desktop Safari'] as const).map((d) => ({
       name: d.split(' ')[1]!.toLowerCase(),
       testIgnore: /nuxt\.spec/,
       use: { ...devices[d], baseURL: vite },

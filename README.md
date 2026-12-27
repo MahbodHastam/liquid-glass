@@ -59,7 +59,7 @@ const hero = ref<HTMLImageElement | null>(null)
 
 <template>
   <section class="relative">
-    <img ref="hero" src="/hero.jpg" alt="" class="absolute inset-0 size-full object-cover">
+    <img ref="hero" src="/hero.jpg" alt="" class="absolute inset-0 size-full object-cover" />
     <LiquidGlass :source="hero" class="rounded-3xl p-6" :blur="4" :refraction="0.7">
       <h2>Content</h2>
     </LiquidGlass>

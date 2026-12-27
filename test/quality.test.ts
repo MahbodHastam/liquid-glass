@@ -7,7 +7,9 @@ describe('initialTier', () => {
   })
   it('starts weak devices low, phones medium, desktops high', () => {
     expect(initialTier({ hardwareConcurrency: 2 })).toBe('low')
-    expect(initialTier({ hardwareConcurrency: 8, deviceMemory: 8, coarsePointer: true })).toBe('medium')
+    expect(initialTier({ hardwareConcurrency: 8, deviceMemory: 8, coarsePointer: true })).toBe(
+      'medium',
+    )
     expect(initialTier({ hardwareConcurrency: 8, deviceMemory: 8 })).toBe('high')
   })
 })
@@ -15,7 +17,7 @@ describe('initialTier', () => {
 describe('adaptiveQuality', () => {
   it('steps down after sustained misses', () => {
     const changes: string[] = []
-    const q = new AdaptiveQuality('high', 20, 10, t => changes.push(t))
+    const q = new AdaptiveQuality('high', 20, 10, (t) => changes.push(t))
     for (let i = 0; i < 10; i++) q.record(33)
     expect(q.tier).toBe('medium')
     for (let i = 0; i < 10; i++) q.record(33)
@@ -28,9 +30,7 @@ describe('adaptiveQuality', () => {
   it('does not step down on occasional misses', () => {
     const q = new AdaptiveQuality('high', 20, 10)
     for (let i = 0; i < 100; i++) {
-      q.record(i % 4 === 0
-        ? 40
-        : 16)
+      q.record(i % 4 === 0 ? 40 : 16)
     }
     expect(q.tier).toBe('high')
   })

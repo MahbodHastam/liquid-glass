@@ -47,28 +47,26 @@ export interface DeviceHints {
 
 /** Starting tier for 'auto'. No GPU string sniffing. */
 export function initialTier(h: DeviceHints): QualityTier {
-  if (h.saveData)
-    return 'low'
+  if (h.saveData) return 'low'
   const cores = h.hardwareConcurrency ?? 4
   const mem = h.deviceMemory ?? 4
-  if (cores <= 2 || mem <= 2)
-    return 'low'
-  if (h.coarsePointer || cores <= 4 || mem <= 4)
-    return 'medium'
+  if (cores <= 2 || mem <= 2) return 'low'
+  if (h.coarsePointer || cores <= 4 || mem <= 4) return 'medium'
   return 'high'
 }
 
 export function readDeviceHints(): DeviceHints {
-  if (typeof navigator === 'undefined')
-    return {}
-  const nav = navigator as Navigator & { deviceMemory?: number, connection?: { saveData?: boolean } }
+  if (typeof navigator === 'undefined') return {}
+  const nav = navigator as Navigator & {
+    deviceMemory?: number
+    connection?: { saveData?: boolean }
+  }
   return {
     hardwareConcurrency: nav.hardwareConcurrency,
     deviceMemory: nav.deviceMemory,
     saveData: nav.connection?.saveData,
-    coarsePointer: typeof matchMedia === 'function'
-      ? matchMedia('(pointer: coarse)').matches
-      : false,
+    coarsePointer:
+      typeof matchMedia === 'function' ? matchMedia('(pointer: coarse)').matches : false,
   }
 }
 
@@ -89,24 +87,21 @@ export class AdaptiveQuality {
 
   /** Record the delta between two consecutive animating frames. */
   record(dtMs: number): void {
-    if (dtMs <= 0 || dtMs > 250) // first frame of a burst or a stall from tab switching
+    if (dtMs <= 0 || dtMs > 250)
+      // first frame of a burst or a stall from tab switching
       return
     this.samples++
-    if (dtMs > this.budgetMs)
-      this.slow++
-    if (this.samples < this.window)
-      return
+    if (dtMs > this.budgetMs) this.slow++
+    if (this.samples < this.window) return
     const missRatio = this.slow / this.samples
     this.samples = 0
     this.slow = 0
-    if (missRatio > 0.5)
-      this.stepDown()
+    if (missRatio > 0.5) this.stepDown()
   }
 
   stepDown(): void {
     const i = ORDER.indexOf(this.tier)
-    if (i < 0 || i >= ORDER.length - 1)
-      return
+    if (i < 0 || i >= ORDER.length - 1) return
     this.tier = ORDER[i + 1]!
     this.onChange?.(this.tier)
   }

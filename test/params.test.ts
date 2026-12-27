@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest'
-import { blurPlan, DEFAULT_PARAMS, parseNormalizedColor, resolveParams, toShaderParams } from '../src/core/params'
+import {
+  blurPlan,
+  DEFAULT_PARAMS,
+  parseNormalizedColor,
+  resolveParams,
+  toShaderParams,
+} from '../src/core/params'
 
 describe('resolveParams', () => {
   it('returns defaults', () => {
@@ -81,38 +87,14 @@ describe('blurPlan', () => {
 
 describe('parseNormalizedColor', () => {
   it.each([
-    [
-      '#ffffff',
-      [1, 1, 1, 1],
-    ],
-    [
-      '#ff0000',
-      [1, 0, 0, 1],
-    ],
-    [
-      '#zzzzzz',
-      [0, 0, 0, 0],
-    ],
-    [
-      'rgba(0, 0, 0, 0)',
-      [0, 0, 0, 0],
-    ],
-    [
-      'rgb(255, 0, 0)',
-      [1, 0, 0, 1],
-    ],
-    [
-      'rgba(0, 0, 255, 0.5)',
-      [0, 0, 1, 0.5],
-    ],
-    [
-      'rgb(255 255 255 / 0.25)',
-      [1, 1, 1, 0.25],
-    ],
-    [
-      'nonsense',
-      [0, 0, 0, 0],
-    ],
+    ['#ffffff', [1, 1, 1, 1]],
+    ['#ff0000', [1, 0, 0, 1]],
+    ['#zzzzzz', [0, 0, 0, 0]],
+    ['rgba(0, 0, 0, 0)', [0, 0, 0, 0]],
+    ['rgb(255, 0, 0)', [1, 0, 0, 1]],
+    ['rgba(0, 0, 255, 0.5)', [0, 0, 1, 0.5]],
+    ['rgb(255 255 255 / 0.25)', [1, 1, 1, 0.25]],
+    ['nonsense', [0, 0, 0, 0]],
   ])('%s', (input, expected) => {
     const out = parseNormalizedColor(input)
     expected.forEach((v, i) => expect(out[i]).toBeCloseTo(v, 3))

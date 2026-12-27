@@ -9,7 +9,12 @@ import { createProgram, createTarget, createTexture, deleteTarget, pollProgram }
 import { Lens } from './lens'
 import { trackMotion } from './motion'
 import { blurPlan, NO_MODIFIERS, toShaderParams } from './params'
-import { DEFAULT_PREFERENCES, motionPolicy, preferences, REDUCED_MOTION_REFRACTION_SCALE } from './preferences'
+import {
+  DEFAULT_PREFERENCES,
+  motionPolicy,
+  preferences,
+  REDUCED_MOTION_REFRACTION_SCALE,
+} from './preferences'
 import { AdaptiveQuality, initialTier, readDeviceHints, TIERS } from './quality'
 import { Scheduler } from './scheduler'
 import { BLUR_DOWN_FRAG, BLUR_UP_FRAG, FULLSCREEN_VERT, glassFragSource } from './shaders'
@@ -130,20 +135,21 @@ export class Renderer {
         }
       }
     })
-    const canBitmap = typeof OffscreenCanvas !== 'undefined'
-      && typeof OffscreenCanvas.prototype.transferToImageBitmap === 'function'
-      && typeof OffscreenCanvas.prototype.addEventListener === 'function'
-    this.present = config.present === 'copy' || !canBitmap
-      ? 'copy'
-      : 'bitmap'
-    this.canvas = this.present === 'bitmap'
-      ? new OffscreenCanvas(256, 256)
-      : document.createElement('canvas')
+    const canBitmap =
+      typeof OffscreenCanvas !== 'undefined' &&
+      typeof OffscreenCanvas.prototype.transferToImageBitmap === 'function' &&
+      typeof OffscreenCanvas.prototype.addEventListener === 'function'
+    this.present = config.present === 'copy' || !canBitmap ? 'copy' : 'bitmap'
+    this.canvas =
+      this.present === 'bitmap' ? new OffscreenCanvas(256, 256) : document.createElement('canvas')
     this.canvas.width = 256
     this.canvas.height = 256
     this.initContext()
     if (this.gl)
-      this.motion = trackMotion((el, a) => this.touch(el, a), level => this.wake(level))
+      this.motion = trackMotion(
+        (el, a) => this.touch(el, a),
+        (level) => this.wake(level),
+      )
     this.listen()
   }
 
@@ -179,11 +185,21 @@ export class Renderer {
     gl.bindVertexArray(this.vao)
     this.down = createProgram(gl, FULLSCREEN_VERT, BLUR_DOWN_FRAG, this.parallel)
     this.up = createProgram(gl, FULLSCREEN_VERT, BLUR_UP_FRAG, this.parallel)
-    this.smearProg = createProgram(gl, FULLSCREEN_VERT, glassFragSource({ frost: true, motion: true }), this.parallel)
+    this.smearProg = createProgram(
+      gl,
+      FULLSCREEN_VERT,
+      glassFragSource({ frost: true, motion: true }),
+      this.parallel,
+    )
   }
 
   private listen(): void {
-    const on = <K extends string>(t: EventTarget, type: K, fn: EventListener, opts?: AddEventListenerOptions) => {
+    const on = <K extends string>(
+      t: EventTarget,
+      type: K,
+      fn: EventListener,
+      opts?: AddEventListenerOptions,
+    ) => {
       t.addEventListener(type, fn, opts)
       this.cleanups.push(() => t.removeEventListener(type, fn, opts))
     }
@@ -219,18 +235,21 @@ export class Renderer {
       this.request()
     }
     // capture: catches scrolling in any nested scroller too
-    on(window, 'scroll', (e) => {
-      // reveal-on-scroll libraries start animating just after the scroll frame
-      this.settle = SETTLE_FRAMES
-      this.scrolled = true
-      if (e.target instanceof Element)
-        this.touch(e.target)
-      this.request()
-    }, { passive: true, capture: true })
+    on(
+      window,
+      'scroll',
+      (e) => {
+        // reveal-on-scroll libraries start animating just after the scroll frame
+        this.settle = SETTLE_FRAMES
+        this.scrolled = true
+        if (e.target instanceof Element) this.touch(e.target)
+        this.request()
+      },
+      { passive: true, capture: true },
+    )
     on(window, 'resize', remeasure, { passive: true })
     on(document, 'visibilitychange', () => {
-      if (document.hidden)
-        this.scheduler.pause()
+      if (document.hidden) this.scheduler.pause()
       else this.scheduler.resume()
     })
 
@@ -248,42 +267,47 @@ export class Renderer {
       mql.addEventListener('change', onChange, { once: true })
       unDpr = () => mql.removeEventListener('change', onChange)
     }
-    if (typeof window.matchMedia === 'function')
-      watchDpr()
+    if (typeof window.matchMedia === 'function') watchDpr()
     this.cleanups.push(() => unDpr())
 
-    this.cleanups.push(preferences.subscribe((p) => {
-      this.prefs = p
-      for (const l of this.lenses) this.evaluate(l)
-    }))
+    this.cleanups.push(
+      preferences.subscribe((p) => {
+        this.prefs = p
+        for (const l of this.lenses) this.evaluate(l)
+      }),
+    )
 
     if (typeof ResizeObserver !== 'undefined') {
       this.ro = new ResizeObserver((entries) => {
         for (const e of entries) {
           const lens = this.byCanvas(e.target)
           // the page changed height: something above a lens may have pushed it
-          if (!lens)
-            remeasure()
+          if (!lens) remeasure()
           const box = e.contentBoxSize?.[0]
           if (lens)
-            lens.resize(box ? box.inlineSize : e.contentRect.width, box ? box.blockSize : e.contentRect.height)
+            lens.resize(
+              box ? box.inlineSize : e.contentRect.width,
+              box ? box.blockSize : e.contentRect.height,
+            )
         }
       })
       this.ro.observe(document.body)
     }
     if (typeof IntersectionObserver !== 'undefined') {
-      this.io = new IntersectionObserver((entries) => {
-        for (const e of entries) {
-          const lens = this.byCanvas(e.target)
-          if (!lens)
-            continue
-          lens.visible = e.isIntersecting
-          if (lens.visible) {
-            lens.needsMeasure = true
-            this.request()
+      this.io = new IntersectionObserver(
+        (entries) => {
+          for (const e of entries) {
+            const lens = this.byCanvas(e.target)
+            if (!lens) continue
+            lens.visible = e.isIntersecting
+            if (lens.visible) {
+              lens.needsMeasure = true
+              this.request()
+            }
           }
-        }
-      }, { rootMargin: '64px' })
+        },
+        { rootMargin: '64px' },
+      )
     }
   }
 
@@ -291,8 +315,7 @@ export class Renderer {
     if (level === 2) {
       this.settle = SETTLE_FRAMES
       this.request()
-    }
-    else if (level) {
+    } else if (level) {
       // nothing on screen changes yet, so only check now and then whether it has come closer
       this.settle ||= 1
       this.scheduler.later(FAR_POLL_MS)
@@ -303,21 +326,20 @@ export class Renderer {
   private touch(el: Element, a?: Animation): MotionLevel {
     let level: MotionLevel = 0
     for (const l of this.lenses) {
-      if (l.visible && el !== l.canvas && el.contains(l.canvas))
-        level = 2
+      if (l.visible && el !== l.canvas && el.contains(l.canvas)) level = 2
     }
-    for (const src of this.sources.keys()) level = Math.max(level, src.touch?.(el, a) ?? 0) as MotionLevel
+    for (const src of this.sources.keys())
+      level = Math.max(level, src.touch?.(el, a) ?? 0) as MotionLevel
     return level
   }
 
   private byCanvas(el: Element): Lens | undefined {
-    return [...this.lenses].find(l => l.canvas === el)
+    return [...this.lenses].find((l) => l.canvas === el)
   }
 
   /** Tear down everything. Called automatically when the last lens is removed. */
   dispose(): void {
-    if (this.disposed)
-      return
+    if (this.disposed) return
     this.disposed = true
     this.scheduler.dispose()
     this.motion?.dispose()
@@ -335,8 +357,7 @@ export class Renderer {
       gl.getExtension('WEBGL_lose_context')?.loseContext()
     }
     this.gl = null
-    if (instance === this)
-      instance = null
+    if (instance === this) instance = null
   }
 
   get lensCount(): number {
@@ -348,13 +369,13 @@ export class Renderer {
   addLens(o: LensOptions): Lens {
     const lens = new Lens(this, o)
     this.lenses.add(lens)
-    lens.ctx = this.present === 'bitmap'
-      ? lens.canvas.getContext('bitmaprenderer')
-      : lens.canvas.getContext('2d')
+    lens.ctx =
+      this.present === 'bitmap'
+        ? lens.canvas.getContext('bitmaprenderer')
+        : lens.canvas.getContext('2d')
     this.ro?.observe(lens.canvas)
     this.io?.observe(lens.canvas)
-    if (lens.source)
-      this.attachSource(lens, lens.source)
+    if (lens.source) this.attachSource(lens, lens.source)
     this.evaluate(lens)
     this.request()
     return lens
@@ -362,22 +383,17 @@ export class Renderer {
 
   /** @internal */
   removeLens(lens: Lens): void {
-    if (!this.lenses.delete(lens))
-      return
+    if (!this.lenses.delete(lens)) return
     this.ro?.unobserve(lens.canvas)
     this.io?.unobserve(lens.canvas)
-    if (lens.source)
-      this.detachSource(lens, lens.source)
-    if (this.lenses.size === 0)
-      this.dispose()
+    if (lens.source) this.detachSource(lens, lens.source)
+    if (this.lenses.size === 0) this.dispose()
   }
 
   /** @internal */
   onLensSourceChange(lens: Lens, prev: BackdropSource | null): void {
-    if (prev)
-      this.detachSource(lens, prev)
-    if (lens.source)
-      this.attachSource(lens, lens.source)
+    if (prev) this.detachSource(lens, prev)
+    if (lens.source) this.attachSource(lens, lens.source)
     lens.needsMeasure = true
     lens.dirty = true
     this.evaluate(lens)
@@ -401,8 +417,7 @@ export class Renderer {
         state.pending = true
         for (const l of state.lenses) {
           l.needsMeasure = true
-          if (src.failure)
-            this.evaluate(l)
+          if (src.failure) this.evaluate(l)
         }
         this.request()
       })
@@ -414,20 +429,16 @@ export class Renderer {
 
   private detachSource(lens: Lens, src: BackdropSource): void {
     const s = this.sources.get(src)
-    if (!s)
-      return
+    if (!s) return
     s.lenses.delete(lens)
-    const gl = this.lost
-      ? null
-      : this.gl
+    const gl = this.lost ? null : this.gl
     src.live?.drop(gl, lens)
-    if (s.lenses.size)
-      return
+    if (s.lenses.size) return
     s.unsub()
     src.live?.release(gl)
     if (gl) {
       gl.deleteTexture(s.tex)
-      for (const c of s.chains.values()) c.levels.forEach(t => deleteTarget(gl, t))
+      for (const c of s.chains.values()) c.levels.forEach((t) => deleteTarget(gl, t))
     }
     this.sources.delete(src)
   }
@@ -439,17 +450,12 @@ export class Renderer {
   /** Recompute whether a lens renders with WebGL or falls back, and notify on change. */
   evaluate(lens: Lens): void {
     const policy = this.policyFor(lens)
-    const reason
-      = this.failed
-        ? 'no-webgl2'
-        : this.lost
-          ? 'context-lost'
-          : policy.fallback
-            ?? (lens.tier === 'off'
-              ? 'quality-off'
-              : !lens.source
-                  ? 'no-source'
-                  : lens.source.failure)
+    const reason = this.failed
+      ? 'no-webgl2'
+      : this.lost
+        ? 'context-lost'
+        : (policy.fallback ??
+          (lens.tier === 'off' ? 'quality-off' : !lens.source ? 'no-source' : lens.source.failure))
     if (reason) {
       lens.ready = false
       lens.setStatus({ webgl: false, reason })
@@ -459,16 +465,14 @@ export class Renderer {
     if (lens.status.reason) {
       lens.setStatus({ webgl: false, reason: null })
     }
-    if (!policy.allowPointer)
-      lens.pointerAngle = null
+    if (!policy.allowPointer) lens.pointerAngle = null
     lens.dirty = true
     lens.needsMeasure = true
     this.request()
   }
 
   request(): void {
-    if (!this.disposed)
-      this.scheduler.request()
+    if (!this.disposed) this.scheduler.request()
     this.stats.rafRequests = this.scheduler.rafRequests
   }
 
@@ -478,8 +482,7 @@ export class Renderer {
     const t0 = performance.now()
     try {
       return this.frameInner(now, dt)
-    }
-    finally {
+    } finally {
       this.stats.cpuMs += performance.now() - t0
     }
   }
@@ -487,10 +490,8 @@ export class Renderer {
   private frameInner(now: number, dt: number): boolean {
     this.stats.frames = this.scheduler.frames
     const gl = this.gl
-    if (!gl || this.lost || this.disposed)
-      return false
-    if (dt)
-      this.adaptive.record(dt)
+    if (!gl || this.lost || this.disposed) return false
+    if (dt) this.adaptive.record(dt)
 
     if (!pollProgram(gl, this.down!, this.parallel) || !pollProgram(gl, this.up!, this.parallel))
       return true
@@ -498,29 +499,23 @@ export class Renderer {
 
     const active: Lens[] = []
     for (const l of this.lenses) {
-      if (l.status.reason === null && l.source)
-        active.push(l)
+      if (l.status.reason === null && l.source) active.push(l)
     }
-    if (!active.length)
-      return false
+    if (!active.length) return false
 
     // ---- motion. With no lens on screen there is nothing to follow, so nothing keeps running.
-    const onScreen = active.some(l => l.visible)
+    const onScreen = active.some((l) => l.visible)
     const moving = (onScreen && this.motion?.poll()) || 0
-    if (moving === 2)
-      this.settle = SETTLE_FRAMES
+    if (moving === 2) this.settle = SETTLE_FRAMES
     if (this.settle) {
       for (const l of active) l.needsMeasure = true
     }
-    this.settle = onScreen
-      ? Math.max(0, this.settle - 1)
-      : 0
+    this.settle = onScreen ? Math.max(0, this.settle - 1) : 0
 
     // ---- reads (layout) first: sources, then lens rects
     const measured = new Set<BackdropSource>()
     for (const l of active) {
-      if (!l.needsMeasure || !l.visible)
-        continue
+      if (!l.needsMeasure || !l.visible) continue
       const src = l.source!
       if (!measured.has(src)) {
         src.measure()
@@ -529,8 +524,7 @@ export class Renderer {
       l.rect = l.canvas.getBoundingClientRect()
       const uv = src.uvRect(l.rect)
       l.needsMeasure = false
-      if (this.smear(l, uv))
-        l.dirty = l.needsMeasure = again = true
+      if (this.smear(l, uv)) l.dirty = l.needsMeasure = again = true
       if (!sameUv(uv, l.uv)) {
         l.uv = uv
         l.dirty = true
@@ -539,8 +533,7 @@ export class Renderer {
         // only the backdrop moved, so a slower rate goes unnoticed behind the blur
         if (now - l.drawnAt < 1000 / settings(l).liveFps - 4) {
           l.needsMeasure = again = true
-        }
-        else {
+        } else {
           l.dirty = true
         }
       }
@@ -550,8 +543,7 @@ export class Renderer {
 
     // ---- writes: canvas sizes
     for (const l of active) {
-      if (!l.sizeDirty)
-        continue
+      if (!l.sizeDirty) continue
       const dpr = Math.min(this.dpr, this.config.maxDpr, settings(l).dpr)
       const pw = Math.max(1, Math.round(l.cssW * dpr))
       const ph = Math.max(1, Math.round(l.cssH * dpr))
@@ -565,14 +557,11 @@ export class Renderer {
 
     // ---- uploads before draws
     for (const [src, s] of this.sources) {
-      if (!s.pending)
-        continue
+      if (!s.pending) continue
       s.pending = false
-      if (src.failure)
-        continue
+      if (src.failure) continue
       const forced = !s.hasPixels
-      if (!src.consumeDirty() && !forced)
-        continue
+      if (!src.consumeDirty() && !forced) continue
       const img = src.getTexImageSource()
       if (!img) {
         s.pending = forced // retry next notification
@@ -582,15 +571,14 @@ export class Renderer {
       gl.bindTexture(gl.TEXTURE_2D, s.tex)
       try {
         gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, img)
-      }
-      catch {
+      } catch {
         src.fail('tainted')
         continue
       }
       const w = (img as { width: number }).width || (img as HTMLVideoElement).videoWidth
       const h = (img as { height: number }).height || (img as HTMLVideoElement).videoHeight
       if (w !== s.w || h !== s.h) {
-        for (const c of s.chains.values()) c.levels.forEach(t => deleteTarget(gl, t))
+        for (const c of s.chains.values()) c.levels.forEach((t) => deleteTarget(gl, t))
         s.chains.clear()
       }
       s.w = w
@@ -603,11 +591,9 @@ export class Renderer {
 
     // ---- draws
     for (const l of active) {
-      if (!l.dirty || !l.visible || !l.uv || !l.cssW || !l.cssH || !l.ctx)
-        continue
+      if (!l.dirty || !l.visible || !l.uv || !l.cssW || !l.cssH || !l.ctx) continue
       const s = this.sources.get(l.source!)
-      if (!s?.hasPixels || !s.tex)
-        continue
+      if (!s?.hasPixels || !s.tex) continue
       const tier = settings(l)
       const policy = this.policyFor(l)
       const shader = toShaderParams(
@@ -621,15 +607,11 @@ export class Renderer {
           noAberration: !tier.aberration,
           noFrost: !tier.frost,
         },
-        policy.allowPointer && l.interactive
-          ? l.pointerAngle ?? undefined
-          : undefined,
+        policy.allowPointer && l.interactive ? (l.pointerAngle ?? undefined) : undefined,
       )
       const variant: GlassVariant = { aberration: shader.aberration > 0, frost: shader.frost > 0 }
       const smearing = this.smearProg!.ready && isSmeared(l)
-      const prog = smearing
-        ? this.smearProg
-        : this.glassProgram(variant)
+      const prog = smearing ? this.smearProg : this.glassProgram(variant)
       if (!prog) {
         again = true
         continue
@@ -640,43 +622,37 @@ export class Renderer {
         continue
       }
 
-      const live = l.source!.live?.active
-        ? l.source!.live
-        : null
-      const texelsPerCss = live
-        ? live.scale
-        : s.w / Math.max(1, l.source!.cssSize.width)
+      const live = l.source!.live?.active ? l.source!.live : null
+      const texelsPerCss = live ? live.scale : s.w / Math.max(1, l.source!.cssSize.width)
       const plan = blurPlan(l.params.blur * texelsPerCss)
-      if (plan.passes > 0)
-        plan.passes = Math.max(1, plan.passes + tier.blurPassBias)
+      if (plan.passes > 0) plan.passes = Math.max(1, plan.passes + tier.blurPassBias)
       // How far outside its own box the lens can sample. Refraction isn't in here: it only bends inward,
       // and by less than the lens is wide.
-      const region = live?.compose(gl, l, s.tex, plan.passes, 6 + l.params.blur * 2 + (smearing
-        ? SMEAR_MAX / 2
-        : 0))
+      const region = live?.compose(
+        gl,
+        l,
+        s.tex,
+        plan.passes,
+        6 + l.params.blur * 2 + (smearing ? SMEAR_MAX / 2 : 0),
+      )
       if (live && !region) {
         again = true
         continue
       }
       const tex = this.blurred(gl, region?.src ?? s, plan.passes, plan.offset)
-      if (!tex)
-        continue
+      if (!tex) continue
 
       this.drawGlass(gl, l, prog, tex, region?.uv ?? l.uv, shader)
       l.drawnAt = now
-      this.stats.tapsPerPixel = smearing
-        ? 4
-        : variant.aberration ? 3 : 1
+      this.stats.tapsPerPixel = smearing ? 4 : variant.aberration ? 3 : 1
       l.dirty = false
       if (!l.ready) {
         l.ready = true
         l.setStatus({ webgl: true, reason: null })
       }
     }
-    if (this.settle)
-      return true
-    if (moving)
-      this.wake(moving)
+    if (this.settle) return true
+    if (moving) this.wake(moving)
     return again
   }
 
@@ -688,9 +664,8 @@ export class Renderer {
   private smear(l: Lens, uv: UvRect | null): boolean {
     const was = isSmeared(l)
     const { width, height } = l.source!.cssSize
-    const amount = this.scrolled && uv && l.uv && !this.policyFor(l).dampWarp
-      ? l.params.motionBlur
-      : 0
+    const amount =
+      this.scrolled && uv && l.uv && !this.policyFor(l).dampWarp ? l.params.motionBlur : 0
     // half way each frame: phones report scrolling unevenly, and this also eases back to sharp
     l.smear = [width, height].map((size, i) => {
       const moved = amount && (uv![i]! - l.uv![i]!) * size * amount
@@ -705,26 +680,26 @@ export class Renderer {
     let p = this.glass.get(key)
     if (!p) {
       p = createProgram(gl, FULLSCREEN_VERT, key, this.parallel) ?? undefined
-      if (!p)
-        return null
+      if (!p) return null
       this.glass.set(key, p)
     }
-    return pollProgram(gl, p, this.parallel)
-      ? p
-      : null
+    return pollProgram(gl, p, this.parallel) ? p : null
   }
 
-  private blurred(gl: WebGL2RenderingContext, s: Blurrable, passes: number, offset: number): WebGLTexture | null {
-    if (passes === 0)
-      return s.tex
+  private blurred(
+    gl: WebGL2RenderingContext,
+    s: Blurrable,
+    passes: number,
+    offset: number,
+  ): WebGLTexture | null {
+    if (passes === 0) return s.tex
     const key = `${passes}:${offset}`
     let c = s.chains.get(key)
     if (!c) {
       const levels: Target[] = []
       for (let i = 1; i <= passes; i++) {
         const t = createTarget(gl, Math.max(1, s.w >> i), Math.max(1, s.h >> i))
-        if (!t)
-          return null
+        if (!t) return null
         levels.push(t)
       }
       c = { levels, passes, offset, valid: false }
@@ -785,12 +760,9 @@ export class Renderer {
     const c = this.canvas
     if (this.present === 'bitmap') {
       // the transferred bitmap is the whole canvas, so match the lens exactly
-      if (c.width !== pw)
-        c.width = pw
-      if (c.height !== ph)
-        c.height = ph
-    }
-    else if (c.width < pw || c.height < ph) {
+      if (c.width !== pw) c.width = pw
+      if (c.height !== ph) c.height = ph
+    } else if (c.width < pw || c.height < ph) {
       // grow-only, rounded to limit reallocations
       c.width = Math.max(c.width, Math.ceil(pw / 128) * 128)
       c.height = Math.max(c.height, Math.ceil(ph / 128) * 128)
@@ -808,10 +780,10 @@ export class Renderer {
       u_uvRect: uv,
       u_radius: [sp.radius],
       // its diagonal has to end where that of the rounded corner does
-      u_corner: [-1 / Math.log2(1 - 0.2929 * Math.min(1, Math.max(0.15, sp.radius / minSide * 2)))],
-      u_depth: [
-        depthPx(l, sp.refraction),
+      u_corner: [
+        -1 / Math.log2(1 - 0.2929 * Math.min(1, Math.max(0.15, (sp.radius / minSide) * 2))),
       ],
+      u_depth: [depthPx(l, sp.refraction)],
       u_zoom: [sp.zoom],
       u_aberration: [sp.aberration * 0.1],
       u_motion: l.smear,
@@ -830,9 +802,10 @@ export class Renderer {
     this.stats.draws++
 
     if (this.present === 'bitmap') {
-      (l.ctx as ImageBitmapRenderingContext).transferFromImageBitmap((c as OffscreenCanvas).transferToImageBitmap())
-    }
-    else {
+      ;(l.ctx as ImageBitmapRenderingContext).transferFromImageBitmap(
+        (c as OffscreenCanvas).transferToImageBitmap(),
+      )
+    } else {
       const ctx = l.ctx as CanvasRenderingContext2D
       ctx.globalCompositeOperation = 'copy'
       ctx.drawImage(c, 0, c.height - ph, pw, ph, 0, 0, pw, ph)

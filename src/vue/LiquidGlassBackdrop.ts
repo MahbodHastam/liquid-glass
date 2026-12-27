@@ -1,7 +1,17 @@
 import type { PropType, SlotsType, VNode } from 'vue'
 import type { CaptureLoader, SnapshotSource } from '../core/backdrop/snapshot'
 import type { BackdropSource } from '../core/backdrop/types'
-import { defineComponent, h, inject, onBeforeUnmount, onMounted, provide, ref, shallowRef, watch } from 'vue'
+import {
+  defineComponent,
+  h,
+  inject,
+  onBeforeUnmount,
+  onMounted,
+  provide,
+  ref,
+  shallowRef,
+  watch,
+} from 'vue'
 import { peekRenderer } from '../core/renderer'
 import { BACKDROP_KEY, CONFIG_KEY } from './context'
 import { useLiquidGlassPreferences } from './usePreferences'
@@ -54,21 +64,18 @@ export const LiquidGlassBackdrop = defineComponent({
       stop()
       // snapDOM, in a chunk that is only fetched here
       const loader = props.capture ?? config.capture ?? (() => import('../snapdom'))
-      if (!el.value || !loader)
-        return
-      if (saveData.value && !props.ignoreSaveData)
-        return
+      if (!el.value || !loader) return
+      if (saveData.value && !props.ignoreSaveData) return
       // its own chunk: pages with only media backdrops never fetch it
       const mine = ++run
       const { SnapshotSource } = await import('../core/backdrop/snapshot')
-      if (mine !== run || !el.value)
-        return
+      if (mine !== run || !el.value) return
       snap = new SnapshotSource(el.value, {
         loader,
         scale: props.captureScale,
         maxDpr: config.maxDpr,
         // 0x0D33 = MAX_TEXTURE_SIZE
-        maxEdge: () => peekRenderer()?.gl?.getParameter(0x0D33) as number | undefined,
+        maxEdge: () => peekRenderer()?.gl?.getParameter(0x0d33) as number | undefined,
         observeMutations: props.observe,
         embedFonts: props.embedFonts,
         live: props.live,
@@ -104,6 +111,6 @@ export const LiquidGlassBackdrop = defineComponent({
       refresh: () => snap?.invalidate() ?? Promise.resolve(),
     })
 
-    return () => h(props.as, { 'ref': el, 'data-lg-backdrop': '' }, slots.default?.())
+    return () => h(props.as, { ref: el, 'data-lg-backdrop': '' }, slots.default?.())
   },
 })

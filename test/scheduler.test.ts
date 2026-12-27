@@ -17,11 +17,9 @@ function fakeHost() {
     pending: () => queue.size,
     flush(dt = 16) {
       t += dt
-      const cbs = [
-        ...queue.values(),
-      ]
+      const cbs = [...queue.values()]
       queue.clear()
-      cbs.forEach(cb => cb(t))
+      cbs.forEach((cb) => cb(t))
     },
   }
 }

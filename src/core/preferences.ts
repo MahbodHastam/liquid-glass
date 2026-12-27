@@ -24,7 +24,9 @@ const QUERIES = {
 
 type Listener = (p: UserPreferences) => void
 
-interface NetworkInformationLike extends EventTarget { saveData?: boolean }
+interface NetworkInformationLike extends EventTarget {
+  saveData?: boolean
+}
 
 /**
  * Live, shared view of the user's accessibility / data preferences.
@@ -37,15 +39,12 @@ class PreferenceStore {
   private teardown: Array<() => void> = []
 
   subscribe(fn: Listener): () => void {
-    if (this.listeners.size === 0)
-      this.start()
+    if (this.listeners.size === 0) this.start()
     this.listeners.add(fn)
     fn(this.value)
     return () => {
-      if (!this.listeners.delete(fn))
-        return
-      if (this.listeners.size === 0)
-        this.stop()
+      if (!this.listeners.delete(fn)) return
+      if (this.listeners.size === 0) this.stop()
     }
   }
 
@@ -54,8 +53,7 @@ class PreferenceStore {
   }
 
   private start(): void {
-    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function')
-      return
+    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return
     const next: UserPreferences = { ...DEFAULT_PREFERENCES }
     for (const [key, query] of Object.entries(QUERIES) as Array<[keyof typeof QUERIES, string]>) {
       const mql = window.matchMedia(query)
@@ -93,20 +91,20 @@ export const preferences = new PreferenceStore()
 
 export type ReducedMotionMode = 'auto' | 'static' | 'fallback' | 'ignore'
 
-export type FallbackReason
-  = | 'ssr'
-    | 'disabled'
-    | 'no-webgl2'
-    | 'context-lost'
-    | 'no-source'
-    | 'capture-failed'
-    | 'tainted'
-    | 'quality-off'
-    | 'reduced-motion'
-    | 'reduced-transparency'
-    | 'contrast'
-    | 'forced-colors'
-    | 'save-data'
+export type FallbackReason =
+  | 'ssr'
+  | 'disabled'
+  | 'no-webgl2'
+  | 'context-lost'
+  | 'no-source'
+  | 'capture-failed'
+  | 'tainted'
+  | 'quality-off'
+  | 'reduced-motion'
+  | 'reduced-transparency'
+  | 'contrast'
+  | 'forced-colors'
+  | 'save-data'
 
 export interface MotionPolicy {
   /** Render glass at all (false → CSS fallback). */
@@ -119,10 +117,8 @@ export interface MotionPolicy {
 
 /** Pure decision table for section 8 of the spec. */
 export function motionPolicy(p: UserPreferences, mode: ReducedMotionMode): MotionPolicy {
-  if (p.forcedColors)
-    return { fallback: 'forced-colors', dampWarp: true, allowPointer: false }
-  if (p.moreContrast)
-    return { fallback: 'contrast', dampWarp: true, allowPointer: false }
+  if (p.forcedColors) return { fallback: 'forced-colors', dampWarp: true, allowPointer: false }
+  if (p.moreContrast) return { fallback: 'contrast', dampWarp: true, allowPointer: false }
   if (p.reducedTransparency)
     return { fallback: 'reduced-transparency', dampWarp: true, allowPointer: false }
 

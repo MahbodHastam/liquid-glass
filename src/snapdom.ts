@@ -11,18 +11,17 @@ export const layers = Number.parseInt((snapdom as { version?: string }).version 
  * room, but it would push the page down for absolute and fixed ones, so those are dropped instead.
  */
 function excluding(selector: string): Pick<SnapdomOptions, 'exclude' | 'excludeMode' | 'plugins'> {
-  if (!layers) // snapDOM 2 only takes selectors
+  if (!layers)
+    // snapDOM 2 only takes selectors
     return { exclude: selector, excludeMode: 'hide' }
   const outOfFlow = (el: Element) => /absolute|fixed/.test(getComputedStyle(el).position)
   return {
-    exclude: el => el.matches(selector) && !outOfFlow(el),
+    exclude: (el) => el.matches(selector) && !outOfFlow(el),
     excludeMode: 'hide',
     plugins: [
       {
         name: 'liquid-glass-exclude',
-        resolveNode: el => el instanceof Element && el.matches(selector)
-          ? null
-          : undefined,
+        resolveNode: (el) => (el instanceof Element && el.matches(selector) ? null : undefined),
       },
     ],
   }
@@ -31,11 +30,8 @@ function excluding(selector: string): Pick<SnapdomOptions, 'exclude' | 'excludeM
 /** Offset of the transformed box's corner from the untransformed one, leaving translation out. */
 function transformedOrigin(cs: CSSStyleDeclaration, w: number, h: number): [number, number] {
   const list = transformList(cs)
-  const m = list
-    ? new DOMMatrix(list)
-    : null
-  if (!m?.is2D)
-    return [0, 0]
+  const m = list ? new DOMMatrix(list) : null
+  if (!m?.is2D) return [0, 0]
   const [ox = 0, oy = 0] = cs.transformOrigin.split(' ').map(Number.parseFloat)
   const pts = [
     [-ox, -oy],
@@ -77,18 +73,14 @@ function atRest(el: HTMLElement, box: LayerBox): SnapdomPlugin {
     },
     afterClone({ clone }) {
       const s = clone?.style
-      if (!s)
-        return
-      for (const p of [
-        'transform',
-        'translate',
-        'rotate',
-        'scale',
-      ]) s.setProperty(p, 'none', 'important')
+      if (!s) return
+      for (const p of ['transform', 'translate', 'rotate', 'scale'])
+        s.setProperty(p, 'none', 'important')
       s.setProperty('opacity', '1', 'important')
       s.setProperty('visibility', 'visible', 'important')
       s.setProperty('backface-visibility', 'visible', 'important')
-      if (cs.filter.includes('blur(')) // blur-in reveals; other filters stay
+      if (cs.filter.includes('blur('))
+        // blur-in reveals; other filters stay
         s.setProperty('filter', 'none', 'important')
     },
   }
@@ -109,20 +101,17 @@ export const capture: CaptureFn = async (el, o) => {
     embedFonts: o.embedFonts,
     invalidate: true,
   }
-  if (!o.layer)
-    return snapdom.toCanvas(el, base)
+  if (!o.layer) return snapdom.toCanvas(el, base)
 
   const shot = await snapdom(el, {
     ...base,
     outerShadows: true,
-    plugins: [
-      ...base.plugins ?? [],
-      atRest(el, o.layer),
-    ],
+    plugins: [...(base.plugins ?? []), atRest(el, o.layer)],
   })
   const canvas = await shot.toCanvas()
   const { meta } = shot
-  if (!meta?.clip) // snapDOM 2 has no clip window: the canvas is the element's own box
+  if (!meta?.clip)
+    // snapDOM 2 has no clip window: the canvas is the element's own box
     return canvas
   // where the window ended up, less the small margin snapDOM leaves around it
   return {
