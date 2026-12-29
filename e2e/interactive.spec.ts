@@ -1,5 +1,6 @@
 import type { Page } from '@playwright/test'
 import { expect, test } from '@playwright/test'
+import { captured } from './captured'
 
 /** Computed, so with what the jelly adds. */
 const placed = (page: Page) =>
@@ -36,7 +37,7 @@ test('a press swells the glass, and it goes back to rest without a trace', async
   expect(before.canvas).toBe(0)
 
   const raf = () => page.evaluate(() => (window as any).__lg.peekRenderer().stats.rafRequests)
-  await page.waitForTimeout(300)
+  if (webgl) await captured(page)
   const idle = await raf()
   await page.waitForTimeout(500)
   expect(await raf()).toBe(idle)

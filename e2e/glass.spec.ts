@@ -1,5 +1,6 @@
 import type { Page } from '@playwright/test'
 import { expect, test } from '@playwright/test'
+import { captured } from './captured'
 
 function stats(page: Page) {
   return page.evaluate(() => ({
@@ -39,21 +40,22 @@ test('all lenses upgrade to WebGL with one shared context', async ({ page }) => 
 
 test('idle: zero rAF requests and zero draws', async ({ page }) => {
   await ready(page)
-  await page.waitForTimeout(500)
+  await captured(page)
   const before = await stats(page)
+  // where each call came from, so that a failure says who made it
   const rafCalls = await page.evaluate(async () => {
-    let n = 0
+    const calls: string[] = []
     const orig = window.requestAnimationFrame
     window.requestAnimationFrame = (cb) => {
-      n++
+      calls.push(new Error('requestAnimationFrame').stack ?? '')
       return orig(cb)
     }
     await new Promise((r) => setTimeout(r, 1500))
     window.requestAnimationFrame = orig
-    return n
+    return calls
   })
   const after = await stats(page)
-  expect(rafCalls).toBe(0)
+  expect(rafCalls).toEqual([])
   expect(after.rafRequests).toBe(before.rafRequests)
   expect(after.draws).toBe(before.draws)
 })
@@ -63,7 +65,7 @@ test('reduced motion: still glass, idle stays at zero rAF, pointer does not redr
 }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await ready(page)
-  await page.waitForTimeout(300)
+  await captured(page)
   const before = await stats(page)
   const lens = page.getByTestId('drag-lens')
   const box = (await lens.boundingBox())!
