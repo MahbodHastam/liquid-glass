@@ -243,10 +243,11 @@ onBeforeUnmount(() => {
                 </svg>
                 <span>Built for <b>Vue and Nuxt</b></span>
               </p>
-              <h1 class="headline">Snell's law in WebGL2</h1>
+              <h1 class="headline">Liquid glass that really refracts</h1>
               <p class="lead">
-                Drag the pane over the sculpture or text. One shader refracts every pixel like
-                Apple's Liquid Glass in Safari, Firefox and Chrome, and stops when idle.
+                Vue and Nuxt components that bend whatever is behind them by Snell's law. One WebGL2
+                shader, the same look in Chrome, Firefox and Safari, and no frames drawn while
+                nothing moves.
               </p>
               <div class="cta">
                 <button
