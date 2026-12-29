@@ -110,6 +110,7 @@ const open = ref<boolean | null>(null)
 // it has been taken again, so the pane refracts the picture itself in the meantime.
 const rail = ref<HTMLElement | null>(null)
 const button = ref<HTMLElement | null>(null)
+const handle = ref<HTMLElement | null>(null) // does the same from 1200px up
 const used = ref(false)
 
 // On small screens they are a drawer at the bottom, which can be swiped away by its top.
@@ -177,7 +178,7 @@ async function toggle() {
   const inside = rail.value?.contains(document.activeElement)
   used.value = true
   open.value = open.value === false
-  if (!open.value && inside) button.value?.focus({ preventScroll: true })
+  if (!open.value && inside) (isDrawer() ? button : handle).value?.focus({ preventScroll: true })
   if (open.value && isDrawer()) showPane()
   if (!matchMedia('(min-width: 1200px) and (prefers-reduced-motion: no-preference)').matches) return
   const mine = ++run
@@ -242,10 +243,10 @@ onBeforeUnmount(() => {
                 </svg>
                 <span>Built for <b>Vue and Nuxt</b></span>
               </p>
-              <h1 class="headline">Glass that bends light</h1>
+              <h1 class="headline">Snell's law in WebGL2</h1>
               <p class="lead">
-                Drag the loose pane over the sculpture or across this text. Everything behind it is
-                refracted by a shader, and everything inside it is still ordinary HTML.
+                Drag the pane over the sculpture or text. One shader refracts every pixel like
+                Apple's Liquid Glass in Safari, Firefox and Chrome, and stops when idle.
               </p>
               <div class="cta">
                 <button
@@ -257,7 +258,6 @@ onBeforeUnmount(() => {
                   aria-controls="controls"
                   @click="toggle"
                 >
-                  <!-- both keep their place, so the button doesn't change width -->
                   <span :class="{ off: open === false }"
                     ><svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
                       <path d="M6 6l12 12M18 6 6 18" /></svg
@@ -307,6 +307,18 @@ onBeforeUnmount(() => {
         <!-- This one refracts the picture itself. Inside the backdrop it would be captured as part
              of the page and followed as a moving part. -->
         <div class="hero over">
+          <button
+            ref="handle"
+            type="button"
+            class="handle"
+            :aria-expanded="open !== false"
+            aria-controls="controls"
+            :aria-label="open === false ? 'Show controls' : 'Hide controls'"
+            :title="open === false ? 'Show controls' : 'Hide controls'"
+            @click="toggle"
+          >
+            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7" /></svg>
+          </button>
           <LiquidGlass
             v-bind="glass"
             :source="hero"
@@ -410,7 +422,7 @@ onBeforeUnmount(() => {
   --ease: cubic-bezier(0.32, 0.72, 0, 1);
   max-width: 2000px;
   margin: 0 auto;
-  padding: 72px 32px 32px;
+  padding: 32px;
 }
 .lens {
   position: absolute;
@@ -502,6 +514,51 @@ onBeforeUnmount(() => {
   .swap {
     --away: translateY(48px);
   }
+}
+/* fills the gap between the sheet and the docked controls: only where they are docked */
+.handle {
+  display: none;
+  position: absolute;
+  top: -1px; /* level with the top of the controls */
+  right: -17px; /* the gap, and the border of the sheet */
+  width: 16px;
+  height: 88px;
+  padding: 0;
+  place-items: center;
+  border: 1px solid var(--line);
+  border-left: 0;
+  border-right-color: transparent; /* the controls have a border there */
+  background: #0a0a0c;
+  color: #c9c9d1;
+  font-size: 14px;
+  cursor: pointer;
+  pointer-events: auto;
+  transition:
+    background-color 0.15s,
+    border-color 0.3s,
+    color 0.15s;
+}
+.closed .handle {
+  border-right-color: var(--line);
+}
+/* easier to hit than the gap is wide */
+.handle::after {
+  content: '';
+  position: absolute;
+  inset: 0 -4px 0 -10px;
+}
+.handle:hover {
+  background: #1c1c24;
+  color: #fff;
+}
+.handle:focus-visible {
+  outline-offset: -2px;
+}
+.handle .icon {
+  transition: rotate 0.4s var(--ease);
+}
+.closed .handle .icon {
+  rotate: 180deg;
 }
 
 .rail {
@@ -750,13 +807,28 @@ onBeforeUnmount(() => {
     grid-template-columns: minmax(0, 1fr) 0px;
     column-gap: 0;
   }
+  .handle {
+    display: grid;
+  }
+  .cta .swap {
+    display: none;
+  }
+  /* the only button left there, so it is the main one */
+  .cta .btn.ghost {
+    border-color: transparent;
+    background: #fff;
+    color: #0a0a0c;
+  }
+  .cta .btn.ghost:hover {
+    background: #d9dbe8;
+  }
   /* always as wide, and held at the right: the page grows underneath it and nothing wraps */
   .rail {
     position: sticky;
     inset: 16px auto auto;
     justify-self: end;
     width: 280px;
-    max-height: calc(100svh - 104px);
+    max-height: calc(100svh - 64px);
   }
   .closed .rail {
     transform: translateX(24px) scale(0.97);
@@ -768,7 +840,7 @@ onBeforeUnmount(() => {
 }
 @media (max-width: 860px) {
   .desk {
-    padding: 60px 12px 12px;
+    padding: 12px;
   }
   /* on the left and the right half of the sculpture, wherever the picture is cropped */
   .drag {
@@ -787,6 +859,7 @@ onBeforeUnmount(() => {
   .desk,
   .rail,
   .rail .feel,
+  .handle .icon,
   .swap.used span,
   .swap.used .off {
     transition: none;

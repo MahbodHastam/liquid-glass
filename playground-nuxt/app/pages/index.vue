@@ -139,7 +139,7 @@ body {
 }
 .playground.night {
   position: relative;
-  padding: 72px 32px 32px;
+  padding: 32px;
   background:
     radial-gradient(2.2px 2.2px at 21% 40px, #e4e7f5, transparent),
     radial-gradient(1.8px 1.8px at 84% 32px, #9aa0bd, transparent),
@@ -218,7 +218,7 @@ body {
 }
 @media (max-width: 860px) {
   .playground.night {
-    padding: 60px 12px 12px;
+    padding: 12px;
   }
   .floating {
     top: 62%;
