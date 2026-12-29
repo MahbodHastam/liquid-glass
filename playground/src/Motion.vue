@@ -2,6 +2,7 @@
 import AOS from 'aos'
 import { onBeforeUnmount, onMounted, ref } from 'vue'
 import 'aos/dist/aos.css'
+import './theme.css'
 
 // ?plain: lenses become clear panes, so the e2e suite can compare them with the page behind them
 const plain = new URLSearchParams(location.search).has('plain')
@@ -24,7 +25,11 @@ const glass = plain
       frost: 0.04,
       light: 0.35,
       edgeGlow: 0.35,
+      tint: 'rgb(8 8 14 / 0.5)',
     }
+// the tests compare pixels, so ?plain keeps its own bright colours
+const NIGHT = ['#1a1fe0', '#26262e', '#6d78ff', '#ff5a1f', '#0b0b6a']
+const night = (i: number) => NIGHT[i % NIGHT.length]
 const paused = new URLSearchParams(location.search).has('still')
 const live = !new URLSearchParams(location.search).has('nolive')
 
@@ -69,7 +74,12 @@ onBeforeUnmount(() => cancelAnimationFrame(raf))
 </script>
 
 <template>
-  <LiquidGlassBackdrop :live="live" class="motion" :class="{ still: paused }" :capture-scale="1">
+  <LiquidGlassBackdrop
+    :live="live"
+    class="motion"
+    :class="{ still: paused, dark: !plain }"
+    :capture-scale="1"
+  >
     <LiquidGlass v-bind="glass" class="bar" data-testid="bar">
       <span v-if="!plain">Everything behind this bar is moving</span>
     </LiquidGlass>
@@ -82,9 +92,12 @@ onBeforeUnmount(() => cancelAnimationFrame(raf))
       <div ref="tween" class="tween" data-testid="tween" />
       <div class="marquee">
         <div class="track">
-          <span v-for="i in 12" :key="i" :style="{ background: `hsl(${i * 60} 80% 55%)` }">{{
-            i
-          }}</span>
+          <span
+            v-for="i in 12"
+            :key="i"
+            :style="{ background: plain ? `hsl(${i * 60} 80% 55%)` : night(i) }"
+            >{{ i }}</span
+          >
         </div>
       </div>
       <button ref="waapi" class="waapi" data-testid="waapi" @click="play">Animate me</button>
@@ -95,7 +108,7 @@ onBeforeUnmount(() => cancelAnimationFrame(raf))
         class="tile"
         :data-aos="fx"
         :data-testid="`aos-${fx}`"
-        :style="{ background: `hsl(${i * 45} 80% 55%)` }"
+        :style="{ background: plain ? `hsl(${i * 45} 80% 55%)` : night(i) }"
       >
         <h2>{{ fx }}</h2>
         <p>Revealed on scroll by AOS</p>
@@ -220,6 +233,51 @@ onBeforeUnmount(() => cancelAnimationFrame(raf))
   display: grid;
   place-items: center;
   font-weight: 700;
+}
+.dark {
+  background: #08080a;
+  color: #f4f4f6;
+}
+.dark .stage-text h1 {
+  font-size: clamp(44px, 6vw, 84px);
+  font-weight: 400;
+  letter-spacing: -0.03em;
+}
+.dark .blob {
+  background: radial-gradient(circle at 35% 25%, #dfe2ff, #1a1fe0 45%, #06063a);
+}
+.dark .tween {
+  background: #e9e9f1;
+}
+.dark .waapi {
+  min-height: 44px;
+  padding: 0 18px;
+  border: 0;
+  border-radius: 999px;
+  background: #fff;
+  color: #0a0a0c;
+  font: inherit;
+  cursor: pointer;
+}
+.dark .tile {
+  max-width: calc(100vw - 32px);
+  border: 1px solid rgb(255 255 255 / 0.2);
+  border-radius: 0;
+  box-shadow: none;
+}
+.dark .tile h2 {
+  font-weight: 400;
+  letter-spacing: -0.03em;
+}
+.dark .bar,
+.dark .inner {
+  color: #fff;
+  font-weight: 400;
+  text-shadow: 0 1px 8px rgb(0 0 0 / 0.7);
+}
+.dark .reveal {
+  max-width: calc(100vw - 32px);
+  background: repeating-linear-gradient(45deg, #1a1fe0 0 24px, #d9dbe8 24px 48px);
 }
 .still .blob,
 .still .track {
