@@ -24,11 +24,13 @@ distortion, chromatic aberration, frost and edge lighting in Chrome, Edge, Firef
   as they run. Moving elements are captured once and composited on the GPU, never captured per frame.
 - **Zero cost at idle.** Frames render on demand and the page shares one WebGL context. An idle
   page makes no `requestAnimationFrame` or GL calls.
+- **Interactive, if you want.** Add `interactive` and the glass swells, stretches and springs back
+  under a finger, like controls on iOS. It works with your own sizes, transforms and transitions.
 - **Accessible by default.** It respects `prefers-reduced-motion`, `prefers-reduced-transparency`,
   `prefers-contrast`, `forced-colors` and Save-Data.
 - **SSR-first.** The server renders a CSS `backdrop-filter` fallback and the client adds the
   WebGL canvas after mount. Hydration has no warnings and needs no `<ClientOnly>`.
-- **Small.** The main entry is about 12 KiB min+gzip. snapDOM, the DOM-capture library,
+- **Small.** The main entry is about 14 KiB min+gzip. snapDOM, the DOM-capture library,
   comes with the package and loads only when a snapshot backdrop needs it.
 
 ## Install
@@ -93,7 +95,7 @@ pnpm dev            # Vite playground (build first). /?motion has moving content
 pnpm dev:nuxt       # Nuxt SSR fixture
 pnpm test           # unit (Vitest + happy-dom)
 pnpm test:e2e       # real WebGL: Chromium, Firefox, WebKit, Nuxt SSR
-pnpm size           # 12.5 KiB min+gzip budget
+pnpm size           # 15 kB min+gzip budget
 pnpm bench          # presentation and motion benchmarks
 ```
 

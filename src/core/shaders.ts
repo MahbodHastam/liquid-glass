@@ -47,7 +47,7 @@ void main() {
 /**
  * Glass pass. Works in lens-local CSS px (origin top-left, y down).
  * Taps per pixel: 1 (no aberration), 3 (aberration) or 4 (motion). Defines: ABERRATION, FROST,
- * MOTION. While moving, the smear covers the colour split at the rim, so MOTION leaves that out.
+ * JELLY, MOTION. While moving, the smear covers the colour split at the rim, so MOTION leaves that out.
  */
 export const GLASS_FRAG = /* glsl */ `
 precision highp float;
@@ -67,6 +67,11 @@ uniform float u_radius,       // corner radius, CSS px
               u_edgeGlow,
               u_edgeWidth,    // CSS px
               u_opacity;
+#ifdef JELLY
+uniform float u_bleed;        // canvas around the lens on each side, CSS px
+uniform vec2  u_pull;         // stretch, CSS px
+uniform vec4  u_touch;        // finger: x, y from the centre, strength, radius
+#endif
 in vec2 v_uv;
 out vec4 o;
 
@@ -82,8 +87,27 @@ vec2 toUv(vec2 px) {
 
 void main() {
   vec2 px = vec2(v_uv.x, 1.0 - v_uv.y) * u_size;
-  vec2 half_ = u_size * 0.5;
-  vec2 c = px - half_;
+  vec2 mid = u_size * 0.5;
+  vec2 half_ = mid;
+  vec2 at = px - mid; // on screen
+  vec2 c = at;        // the same bit of glass before it was stretched
+
+#ifdef JELLY
+  // The side away from the pull stays and the near side goes all the way. What is in between
+  // stretches, more so toward the pull, and gets thinner across.
+  half_ -= u_bleed;
+  float len = length(u_pull);
+  if (len > 0.01) {
+    vec2 dir = u_pull / len;
+    float reach = length(half_ * dir);
+    float along = dot(at, dir);
+    float s = (along + reach + 0.35 * len) / (2.0 * reach + len); // 0 at the far side, 1 at the near one
+    float k = clamp(s, 0.0, 1.0);
+    float thin = min(min(0.24, 0.3 * len / reach), 7.0 / length(half_ * dir.yx)) * (0.5 + 0.9 * k);
+    s += 0.4 * min(1.0, len / reach) * k * (1.0 - k);
+    c = (at - along * dir) * (1.0 + thin) + dir * (s * 2.0 - 1.0) * reach;
+  }
+#endif
   float r = min(u_radius, min(half_.x, half_.y));
 
   // rounded-box SDF, CSS px, negative inside
@@ -119,7 +143,7 @@ void main() {
   float aa = max(fwidth(d), 1e-4);
   float mask = clamp(0.5 - d / aa, 0.0, 1.0);
 
-  vec2 sp = half_ + c / u_zoom;
+  vec2 sp = mid + at / u_zoom;
   float noise = hash(floor(px));
 
 #ifdef MOTION
@@ -152,6 +176,12 @@ void main() {
   // inner edge glow
   col += u_edgeGlow * 0.5 * (1.0 - smoothstep(0.0, u_edgeWidth, -d));
 
+#ifdef JELLY
+  // light spreading from the finger
+  vec2 f = (at - u_touch.xy) / u_touch.w;
+  col += u_touch.z * (0.07 + 0.38 * exp(-dot(f, f)));
+#endif
+
   float a = mask * u_opacity;
   o = vec4(clamp(col, 0.0, 1.0) * a, a);
 }`
@@ -159,6 +189,7 @@ void main() {
 export interface GlassVariant {
   aberration?: boolean
   frost: boolean
+  jelly?: boolean
   motion?: boolean
 }
 

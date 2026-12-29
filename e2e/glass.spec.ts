@@ -71,8 +71,9 @@ test('reduced motion: still glass, idle stays at zero rAF, pointer does not redr
   const before = await stats(page)
   const lens = page.getByTestId('drag-lens')
   const box = (await lens.boundingBox())!
-  // hover moves (no drag) would re-light an interactive lens; under reduce they must not
   for (let i = 0; i < 10; i++) await page.mouse.move(box.x + 10 + i * 20, box.y + 40)
+  // a press would make an interactive lens wobble; under reduce it must not
+  await page.mouse.down()
   await page.waitForTimeout(800)
   const after = await stats(page)
   expect(after.draws).toBe(before.draws)

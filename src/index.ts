@@ -1,4 +1,5 @@
 export type { CaptureLoader } from './core/backdrop/snapshot'
+export type { InteractiveOptions } from './core/jelly'
 export type { LensStatus } from './core/lens'
 export type { GlassParams } from './core/params'
 export type { FallbackReason, ReducedMotionMode, UserPreferences } from './core/preferences'

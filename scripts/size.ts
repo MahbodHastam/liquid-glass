@@ -7,7 +7,7 @@ import { basename } from 'node:path'
 import { gzipSync } from 'node:zlib'
 import { build } from 'esbuild'
 
-const BUDGET = 12.5 * 1024
+const BUDGET = 15 * 1000
 const LAZY_BUDGET = 9.5 * 1024 // without snapDOM itself
 const entries = ['dist/index.js', 'dist/core.js']
 
@@ -16,7 +16,7 @@ function check(name: string, bytes: number, budget: number): void {
   const ok = bytes <= budget
   failed ||= !ok
   console.log(
-    `${ok ? '✔' : '✘'} ${name}: ${(bytes / 1024).toFixed(2)} KiB min+gzip (budget ${budget / 1024} KiB)`,
+    `${ok ? '✔' : '✘'} ${name}: ${(bytes / 1024).toFixed(2)} KiB min+gzip (budget ${(budget / 1024).toFixed(2)} KiB)`,
   )
 }
 

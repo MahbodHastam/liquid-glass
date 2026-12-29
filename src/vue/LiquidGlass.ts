@@ -1,5 +1,6 @@
 import type { CSSProperties, PropType, ShallowUnwrapRef, SlotsType, VNode } from 'vue'
 import type { MediaElement } from '../core/backdrop/media'
+import type { InteractiveOptions } from '../core/jelly'
 import type { FallbackReason, ReducedMotionMode } from '../core/preferences'
 import type { QualitySetting } from '../core/quality'
 import type { WithExposed } from './exposed'
@@ -52,8 +53,13 @@ const Glass = defineComponent({
     motionBlur: { type: Number },
     /** Refract this <img>/<video>/<canvas> (template ref) instead of an enclosing <LiquidGlassBackdrop>. */
     source: { type: Object as PropType<MediaElement | null> },
-    /** Pointer-reactive highlight; disabled under reduced motion. */
-    interactive: { type: Boolean, default: false },
+    /**
+     * Give in to presses and drags like jelly. Pass an object to tune it. Off under reduced motion.
+     */
+    interactive: {
+      type: [Boolean, Object] as PropType<boolean | InteractiveOptions>,
+      default: false,
+    },
     quality: { type: String as PropType<QualitySetting> },
     reducedMotion: { type: String as PropType<ReducedMotionMode> },
     /** Force the CSS fallback. */

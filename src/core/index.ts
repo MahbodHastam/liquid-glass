@@ -10,6 +10,8 @@ export type {
   SnapshotOptions,
 } from './backdrop/snapshot'
 export type { BackdropSource, LiveBackdrop, MotionLevel, UvRect } from './backdrop/types'
+export { DEFAULT_INTERACTIVE, resolveInteractive } from './jelly'
+export type { InteractiveOptions, ResolvedInteractive } from './jelly'
 export { Lens } from './lens'
 export type { LensOptions, LensStatus } from './lens'
 export { blurPlan, DEFAULT_PARAMS, parseColor, resolveParams, toShaderParams } from './params'

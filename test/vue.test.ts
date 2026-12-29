@@ -1,8 +1,9 @@
 // @vitest-environment happy-dom
 import { mount } from '@vue/test-utils'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { createSSRApp, defineComponent, h, KeepAlive, nextTick, ref } from 'vue'
+import { createSSRApp, defineComponent, h, KeepAlive, nextTick, reactive, ref } from 'vue'
 import { renderToString } from 'vue/server-renderer'
+import { DEFAULT_INTERACTIVE } from '../src/core/jelly'
 import { peekRenderer } from '../src/core/renderer'
 import { createLiquidGlass, LiquidGlass, LiquidGlassBackdrop } from '../src/index'
 
@@ -205,6 +206,25 @@ describe('client', () => {
     expect(upgraded).toBe(false)
     expect(lens.value!.relayout()).toBeUndefined()
     expect(lens.value!.$el).toBeInstanceOf(HTMLElement)
+    wrapper.unmount()
+  })
+
+  it('takes interactive as a boolean or as options, also changed inside a reactive object', async () => {
+    const options = reactive({ stretch: 1 })
+    const wrapper = mount(LiquidGlass, {
+      props: { interactive: options },
+      attachTo: document.body,
+    })
+    await nextTick()
+    const lens = [...(peekRenderer() as any).lenses][0]
+    expect(lens.jelly.options).toEqual({ ...DEFAULT_INTERACTIVE, stretch: 1 })
+    options.stretch = 0.5
+    await nextTick()
+    expect(lens.jelly.options.stretch).toBe(0.5)
+    await wrapper.setProps({ interactive: true })
+    expect(lens.jelly.options).toEqual(DEFAULT_INTERACTIVE)
+    await wrapper.setProps({ interactive: false })
+    expect(lens.jelly).toBeNull()
     wrapper.unmount()
   })
 

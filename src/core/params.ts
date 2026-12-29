@@ -49,8 +49,10 @@ export const DEFAULT_PARAMS: Readonly<ResolvedParams> = Object.freeze({
   motionBlur: 0.7,
 })
 
-const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v))
-function num(v: unknown, fallback: number) {
+/** @internal */
+export const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v))
+/** @internal */
+export function num(v: unknown, fallback: number) {
   return typeof v === 'number' && Number.isFinite(v) ? v : fallback
 }
 
@@ -117,9 +119,8 @@ export function toShaderParams(
   radiusPx: number,
   tint: [number, number, number, number],
   mods: ParamModifiers = NO_MODIFIERS,
-  lightAngleOverride?: number,
 ): ShaderParams {
-  const a = ((lightAngleOverride ?? p.lightAngle) * Math.PI) / 180
+  const a = (p.lightAngle * Math.PI) / 180
   return {
     radius: radiusPx,
     refraction: p.refraction * mods.refractionScale,

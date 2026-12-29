@@ -1,8 +1,10 @@
 import type { BackdropSource, UvRect } from './backdrop/types'
+import type { InteractiveOptions } from './jelly'
 import type { ResolvedParams } from './params'
 import type { FallbackReason, ReducedMotionMode } from './preferences'
 import type { QualitySetting, QualityTier } from './quality'
 import type { Renderer } from './renderer'
+import { Jelly, resolveInteractive } from './jelly'
 import { parseColor } from './params'
 
 export interface LensStatus {
@@ -11,7 +13,7 @@ export interface LensStatus {
 }
 
 export interface LensOptions {
-  /** Visible per-lens canvas the renderer copies pixels into. Sized by CSS (e.g. inset: 0). */
+  /** Visible per-lens canvas the renderer copies pixels into. Fills the host (inset: 0). */
   canvas: HTMLCanvasElement
   /** Element whose computed border-radius is used when radius is 'auto', and pointer target. */
   host: HTMLElement
@@ -19,15 +21,18 @@ export interface LensOptions {
   params: ResolvedParams
   quality?: QualitySetting
   reducedMotion?: ReducedMotionMode
-  interactive?: boolean
+  /** Give in to presses and drags like jelly. */
+  interactive?: boolean | InteractiveOptions
   onStatus?: (s: LensStatus) => void
 }
 
 /** One glass element. Holds layout + param state; the shared Renderer does the GL work. */
 export class Lens {
-  // layout (CSS px)
+  // layout of the canvas (CSS px)
   cssW = 0
   cssH = 0
+  /** How far the canvas sticks out of the host, so that the glass can bulge. 0 at rest. */
+  bleed = 0
   rect: DOMRectReadOnly | null = null
   uv: UvRect | null = null
   autoRadius = 0
@@ -44,7 +49,7 @@ export class Lens {
   smear: [number, number] = [0, 0]
 
   tint: [number, number, number, number] = [0, 0, 0, 0]
-  pointerAngle: number | null = null
+  jelly: Jelly | null = null
   status: LensStatus = { webgl: false, reason: null }
   ctx: CanvasRenderingContext2D | ImageBitmapRenderingContext | null = null
   pw = 0
@@ -54,11 +59,9 @@ export class Lens {
   params: ResolvedParams
   quality: QualitySetting
   reducedMotion: ReducedMotionMode
-  interactive: boolean
   readonly canvas: HTMLCanvasElement
   readonly host: HTMLElement
   private onStatus?: (s: LensStatus) => void
-  private cleanups: Array<() => void> = []
   private destroyed = false
 
   constructor(
@@ -72,10 +75,9 @@ export class Lens {
     this.tint = parseColor(o.params.tint)
     this.quality = o.quality ?? renderer.config.quality
     this.reducedMotion = o.reducedMotion ?? 'auto'
-    this.interactive = !!o.interactive
     this.onStatus = o.onStatus
     this.readRadius()
-    this.attachPointer()
+    this.setInteractive(o.interactive)
   }
 
   get tier(): QualityTier {
@@ -108,10 +110,57 @@ export class Lens {
     this.renderer.evaluate(this)
   }
 
-  setInteractive(v: boolean): void {
-    this.interactive = v
-    if (!v) this.pointerAngle = null
+  setInteractive(v: boolean | InteractiveOptions | undefined): void {
+    const options = resolveInteractive(v)
+    if (options && this.jelly) {
+      this.jelly.options = options
+      return
+    }
+    if (!options && !this.jelly) return
+    this.jelly?.destroy()
+    this.setBleed(0)
+    this.jelly =
+      options &&
+      new Jelly(
+        this.host,
+        options,
+        () => this.renderer.policyFor(this).allowPointer,
+        () => this.renderer.request(),
+      )
     this.invalidate()
+  }
+
+  /** @internal Move the jelly on. True while it is still moving. */
+  wobble(now: number): boolean {
+    const { jelly } = this
+    if (!jelly?.active) return false
+    const bend = this.status.webgl && !jelly.clipped
+    const moving = jelly.step(now, bend)
+    this.setBleed(moving && bend ? jelly.bleed : 0)
+    this.dirty = this.needsMeasure = true
+    return moving
+  }
+
+  /** Only while it moves: a canvas that sticks out can make the page scroll sideways. */
+  private setBleed(b: number): void {
+    if (b === this.bleed) return
+    // the ResizeObserver would be a frame late
+    this.cssW += (b - this.bleed) * 2
+    this.cssH += (b - this.bleed) * 2
+    this.bleed = b
+    this.sizeDirty = true
+    const size = `calc(100% + ${b * 2}px)`
+    Object.assign(this.canvas.style, {
+      inset: `${-b}px`,
+      width: size,
+      height: size,
+      borderRadius: b ? '0' : 'inherit',
+    })
+  }
+
+  /** The shorter side of the glass, CSS px. */
+  get minSide(): number {
+    return Math.min(this.cssW, this.cssH) - this.bleed * 2
   }
 
   /** Re-read layout and (for snapshot sources) re-capture. */
@@ -158,43 +207,19 @@ export class Lens {
 
   readRadius(): void {
     if (this.params.radius !== 'auto' || typeof getComputedStyle === 'undefined') return
-    const v = Number.parseFloat(getComputedStyle(this.host).borderTopLeftRadius)
-    this.autoRadius = Number.isFinite(v) ? v : 0
+    const r = getComputedStyle(this.host).borderTopLeftRadius
+    const v = Number.parseFloat(r) || 0
+    this.autoRadius = r.endsWith('%') ? (v / 100) * this.minSide : v
   }
 
   get radiusPx(): number {
     return this.params.radius === 'auto' ? this.autoRadius : this.params.radius
   }
 
-  private attachPointer(): void {
-    const host = this.host
-    const move = (e: PointerEvent) => {
-      if (!this.interactive || !this.renderer.policyFor(this).allowPointer || !this.rect) return
-      const r = this.rect
-      const dx = e.clientX - (r.left + r.width / 2)
-      const dy = e.clientY - (r.top + r.height / 2)
-      this.pointerAngle = (Math.atan2(dy, dx) * 180) / Math.PI
-      this.needsMeasure = true
-      this.invalidate()
-    }
-    const leave = () => {
-      if (this.pointerAngle === null) return
-      this.pointerAngle = null
-      this.invalidate()
-    }
-    host.addEventListener('pointermove', move, { passive: true })
-    host.addEventListener('pointerleave', leave, { passive: true })
-    this.cleanups.push(() => {
-      host.removeEventListener('pointermove', move)
-      host.removeEventListener('pointerleave', leave)
-    })
-  }
-
   destroy(): void {
     if (this.destroyed) return
     this.destroyed = true
-    for (const c of this.cleanups) c()
-    this.cleanups = []
+    this.jelly?.destroy()
     this.onStatus = undefined
     this.renderer.removeLens(this)
   }
