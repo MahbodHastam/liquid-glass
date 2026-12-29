@@ -76,7 +76,7 @@ onBeforeUnmount(() => cancelAnimationFrame(raf))
 <template>
   <LiquidGlassBackdrop
     :live="live"
-    class="motion"
+    class="playground motion"
     :class="{ still: paused, dark: !plain }"
     :capture-scale="1"
   >

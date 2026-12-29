@@ -1,9 +1,18 @@
 <script setup lang="ts">
 import type { QualitySetting, ReducedMotionMode } from '@mahbodhastam/liquid-glass'
-import { useLiquidGlassPreferences } from '@mahbodhastam/liquid-glass'
-import { peekRenderer } from '@mahbodhastam/liquid-glass/core'
-import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
+import {
+  LiquidGlass,
+  LiquidGlassBackdrop,
+  useLiquidGlassPreferences,
+} from '@mahbodhastam/liquid-glass'
+import { DEFAULT_INTERACTIVE, SNAP_ATTR, peekRenderer } from '@mahbodhastam/liquid-glass/core'
+import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
 import './theme.css'
+
+// also the home page of docs-site, where it is rendered on the server first
+withDefaults(defineProps<{ docs?: string }>(), {
+  docs: 'https://liquid-glass.bodbod.ir/docs/getting-started/introduction',
+})
 
 const hero = ref<HTMLImageElement | null>(null)
 const DEFAULTS = {
@@ -45,6 +54,18 @@ const groups: Array<[string, Array<[keyof typeof params, number, number, number]
 const quality = ref<QualitySetting>('high')
 const reducedMotion = ref<ReducedMotionMode>('auto')
 const interactive = ref(true)
+const feel = reactive({ ...DEFAULT_INTERACTIVE })
+const feelSliders: Array<[keyof typeof feel, number]> = [
+  ['stretch', 2],
+  ['bounce', 1],
+  ['press', 2],
+  ['glow', 1],
+]
+const jelly = computed(() => interactive.value && { ...feel })
+function reset() {
+  Object.assign(params, DEFAULTS)
+  Object.assign(feel, DEFAULT_INTERACTIVE)
+}
 const disabled = ref(false)
 const prefs = useLiquidGlassPreferences()
 
@@ -57,6 +78,7 @@ const glass = computed(() => ({
 
 // draggable lens, kept inside the hero
 const pos = reactive({ x: 0, y: 0 })
+const pane = ref<{ $el: HTMLElement } | null>(null)
 let drag: { dx: number; dy: number } | null = null
 // `mousedown.prevent` in the template: on a fast move the pane lags behind the pointer, and the
 // browser would start to drag the picture or link that is under it by then
@@ -64,170 +86,329 @@ function down(e: PointerEvent) {
   drag = { dx: e.clientX - pos.x, dy: e.clientY - pos.y }
   ;(e.currentTarget as HTMLElement).setPointerCapture(e.pointerId)
 }
-function move(e: PointerEvent) {
-  if (!drag) return
-  const el = e.currentTarget as HTMLElement
-  const box = el.offsetParent as HTMLElement
+function place(x: number, y: number) {
+  const el = pane.value?.$el
+  const box = el?.offsetParent as HTMLElement | null
+  if (!el || !box) return
   const keep = (v: number, at: number, size: number, room: number) =>
     Math.min(room - size - at, Math.max(-at, v))
-  pos.x = keep(e.clientX - drag.dx, el.offsetLeft, el.offsetWidth, box.clientWidth)
-  pos.y = keep(e.clientY - drag.dy, el.offsetTop, el.offsetHeight, box.clientHeight)
+  pos.x = keep(x, el.offsetLeft, el.offsetWidth, box.clientWidth)
+  pos.y = keep(y, el.offsetTop, el.offsetHeight, box.clientHeight)
+}
+function move(e: PointerEvent) {
+  if (drag) place(e.clientX - drag.dx, e.clientY - drag.dy)
 }
 function up() {
   drag = null
 }
 
 // controls are docked beside the page where there is room, and open over it where there isn't
-const open = ref(matchMedia('(min-width: 1200px)').matches)
+// null until the browser has said how wide it is: CSS decides then
+const open = ref<boolean | null>(null)
+
+// The page changes width while the docked controls come and go. Its snapshot is of the old width until
+// it has been taken again, so the pane refracts the picture itself in the meantime.
+const rail = ref<HTMLElement | null>(null)
+const button = ref<HTMLElement | null>(null)
+const used = ref(false)
+
+// On small screens they are a drawer at the bottom, which can be swiped away by its top.
+const isDrawer = () => matchMedia('(max-width: 1199px)').matches
+const pull = ref(0)
+const pulling = ref(false)
+let grab: { y: number; at: number; speed: number } | null = null
+let pulled = false
+// on the window: a fast swipe is off the header before the first move is reported
+function follow(on: boolean) {
+  const set = on ? addEventListener : removeEventListener
+  set('pointermove', pullDrawer)
+  set('pointerup', dropDrawer)
+  set('pointercancel', dropDrawer)
+}
+function grabDrawer(e: PointerEvent) {
+  if (!isDrawer() || (e.target as Element).closest('.quiet')) return
+  grab = { y: e.clientY, at: e.timeStamp, speed: 0 }
+  pulled = false
+  follow(true)
+}
+function pullDrawer(e: PointerEvent) {
+  if (!grab) return
+  const y = Math.max(0, e.clientY - grab.y)
+  if (!pulling.value) {
+    if (y < 4) return // still a tap
+    pulling.value = pulled = true
+  }
+  grab.speed = (y - pull.value) / Math.max(1, e.timeStamp - grab.at) // px per ms
+  grab.at = e.timeStamp
+  pull.value = y
+}
+function dropDrawer(e: PointerEvent) {
+  if (!grab) return
+  const flicked = grab.speed > 0.5 && e.timeStamp - grab.at < 100
+  const away = e.type === 'pointerup' && (flicked || pull.value > rail.value!.offsetHeight / 3)
+  grab = null
+  follow(false)
+  if (!pulling.value) return
+  pulling.value = false
+  pull.value = 0
+  setTimeout(() => (pulled = false)) // after that click
+  if (away) toggle()
+}
+function tapGrip() {
+  // the handle stays under the pointer, so a swipe ends in a click on it too
+  if (!pulled) toggle()
+}
+/** Bring the pane above the drawer, so that what the sliders do can be seen. */
+async function showPane() {
+  await nextTick()
+  const r = pane.value!.$el.getBoundingClientRect()
+  const room = innerHeight - rail.value!.offsetHeight
+  if (r.top >= 0 && r.bottom <= room) return
+  scrollBy({
+    top: r.top - Math.max(16, (room - r.height) / 2),
+    behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth',
+  })
+}
+
+const page = ref<{ refresh: () => Promise<void> } | null>(null)
+const resizing = ref(false)
+let run = 0
+async function toggle() {
+  const inside = rail.value?.contains(document.activeElement)
+  used.value = true
+  open.value = open.value === false
+  if (!open.value && inside) button.value?.focus({ preventScroll: true })
+  if (open.value && isDrawer()) showPane()
+  if (!matchMedia('(min-width: 1200px) and (prefers-reduced-motion: no-preference)').matches) return
+  const mine = ++run
+  resizing.value = true
+  await nextTick()
+  // glass with a source of its own counts as page content: keep it out of the new snapshot
+  pane.value?.$el.setAttribute(SNAP_ATTR, '')
+  await new Promise((r) => setTimeout(r, 650)) // the transition below, and a little
+  if (mine !== run) return
+  await page.value?.refresh()
+  if (mine === run) resizing.value = false
+}
 
 const webgl = ref(false)
+const fps = ref(0)
 const stats = ref('')
 let timer: ReturnType<typeof setInterval>
+let ro: ResizeObserver
 onMounted(() => {
-  // setInterval, not rAF, so the overlay never adds frames of its own
+  ro = new ResizeObserver(() => place(pos.x, pos.y))
+  ro.observe(hero.value!)
+  open.value = matchMedia('(min-width: 1200px)').matches
+  // setInterval, not rAF, so the overlay never adds frames of its own. That is also why the rate is
+  // that of the glass: 0 while nothing changes. The better of two readings, as motion starts and ends
+  // part way through one.
+  let seen = 0
+  let last = 0
+  let at = performance.now()
   timer = setInterval(() => {
     const r = peekRenderer()
+    const now = performance.now()
+    const rate = Math.max(0, (((r?.stats.frames ?? 0) - seen) / (now - at)) * 1000)
+    fps.value = rate && Math.round(Math.max(rate, last))
+    last = rate
+    seen = r?.stats.frames ?? 0
+    at = now
     webgl.value = !!document.querySelector('[data-lg-state="webgl"]')
     stats.value = r
       ? `raf ${r.stats.rafRequests} · frames ${r.stats.frames} · draws ${r.stats.draws} · uploads ${r.stats.uploads} · blur passes ${r.stats.blurPasses} · taps/px ${r.stats.tapsPerPixel} · auto tier ${r.autoTier}`
       : 'no renderer'
   }, 250)
 })
-onBeforeUnmount(() => clearInterval(timer))
+onBeforeUnmount(() => {
+  clearInterval(timer)
+  ro.disconnect()
+  follow(false)
+})
 </script>
 
 <template>
-  <div class="desk" :class="{ docked: open }">
-    <main class="sheets">
-      <LiquidGlassBackdrop class="sheet" :capture-scale="1">
-        <section class="hero" data-testid="hero">
-          <img ref="hero" src="/shell.webp" alt="" class="shell" />
-          <div class="copy">
-            <p class="badge">
-              <svg viewBox="0 0 24 24" aria-hidden="true">
-                <path fill="#42b883" d="M1 3h5l6 10.5L18 3h5L12 22z" />
-                <path fill="#35495e" d="M6 3h4l2 3.5L14 3h4l-6 10.5z" />
-              </svg>
-              <span>Built for <b>Vue and Nuxt</b></span>
-            </p>
-            <h1 class="headline">Glass that bends light</h1>
-            <p class="lead">
-              Drag the loose pane over the sculpture or across this text. Everything behind it is
-              refracted by a shader, and everything inside it is still ordinary HTML.
-            </p>
-            <div class="cta">
-              <button
-                type="button"
-                class="btn"
-                :aria-expanded="open"
-                aria-controls="controls"
-                @click="open = !open"
-              >
-                {{ open ? 'Hide controls' : 'Show controls' }}
-              </button>
-              <a class="quiet" href="/?motion">Moving page</a>
+  <div class="playground">
+    <div class="desk" :class="{ closed: open === false, opened: open }">
+      <div class="sheets">
+        <LiquidGlassBackdrop ref="page" class="sheet" :capture-scale="1">
+          <section class="hero" data-testid="hero">
+            <img ref="hero" src="./shell.webp" alt="" class="shell" draggable="false" />
+            <div class="copy">
+              <p class="badge">
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <path fill="#42b883" d="M1 3h5l6 10.5L18 3h5L12 22z" />
+                  <path fill="#35495e" d="M6 3h4l2 3.5L14 3h4l-6 10.5z" />
+                </svg>
+                <span>Built for <b>Vue and Nuxt</b></span>
+              </p>
+              <h1 class="headline">Glass that bends light</h1>
+              <p class="lead">
+                Drag the loose pane over the sculpture or across this text. Everything behind it is
+                refracted by a shader, and everything inside it is still ordinary HTML.
+              </p>
+              <div class="cta">
+                <button
+                  type="button"
+                  ref="button"
+                  class="btn swap"
+                  :class="{ used }"
+                  :aria-expanded="open !== false"
+                  aria-controls="controls"
+                  @click="toggle"
+                >
+                  <!-- both keep their place, so the button doesn't change width -->
+                  <span :class="{ off: open === false }"
+                    ><svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+                      <path d="M6 6l12 12M18 6 6 18" /></svg
+                    >Hide controls</span
+                  >
+                  <span :class="{ off: open !== false }"
+                    ><svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+                      <path
+                        d="M4 8h8m6 0h2M4 16h2m6 0h8M15 5a3 3 0 1 0 0 6 3 3 0 0 0 0-6M9 13a3 3 0 1 0 0 6 3 3 0 0 0 0-6"
+                      /></svg
+                    >Show controls</span
+                  >
+                </button>
+                <a class="btn ghost" :href="docs"
+                  ><svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+                    <path
+                      d="M12 7v13M12 7c-2-2-5-2.500-9-2.500V17.500c4 0 7 .5 9 2.500 2-2 5-2.500 9-2.500V4.500c-4 0-7 .5-9 2.500"
+                    /></svg
+                  >Documentation</a
+                >
+              </div>
             </div>
-          </div>
 
+            <LiquidGlass
+              ref="pane"
+              v-bind="glass"
+              :source="resizing ? hero : null"
+              :interactive="jelly"
+              class="lens drag"
+              data-testid="drag-lens"
+              :style="{ transform: `translate(${pos.x}px, ${pos.y}px)` }"
+              @mousedown.prevent
+              @pointerdown="down"
+              @pointermove="move"
+              @pointerup="up"
+              @pointercancel="up"
+            >
+              Drag me
+            </LiquidGlass>
+
+            <footer class="foot">
+              <a class="quiet" href="https://github.com/MahbodHastam/liquid-glass">GitHub</a>
+            </footer>
+          </section>
+        </LiquidGlassBackdrop>
+
+        <!-- This one refracts the picture itself. Inside the backdrop it would be captured as part
+             of the page and followed as a moving part. -->
+        <div class="hero over">
           <LiquidGlass
             v-bind="glass"
-            :interactive="interactive"
-            class="lens drag"
-            data-testid="drag-lens"
-            :style="{ transform: `translate(${pos.x}px, ${pos.y}px)` }"
-            @mousedown.prevent
-            @pointerdown="down"
-            @pointermove="move"
-            @pointerup="up"
-            @pointercancel="up"
+            :source="hero"
+            :interactive="jelly"
+            as="button"
+            type="button"
+            class="lens round"
+            aria-label="Press me"
           >
-            Drag me
+            <svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14" /></svg>
           </LiquidGlass>
-
-          <footer class="foot">
-            <a class="quiet" href="https://github.com/MahbodHastam/liquid-glass">GitHub</a>
+          <!-- Out here too: the backdrop captures the page again when text in it changes, so the
+     counter would keep the glass busy just by counting. -->
+          <div class="foot status">
             <div>
               <span>{{ webgl ? 'WebGL' : 'CSS fallback' }}</span>
               <i class="dot" :class="{ off: !webgl }" />
+              <span
+                v-if="webgl"
+                class="fps"
+                title="Frames of glass drawn per second. 0 while nothing changes."
+                >{{ fps }} FPS</span
+              >
             </div>
-          </footer>
-        </section>
-      </LiquidGlassBackdrop>
-
-      <!-- These refract the picture itself. Inside the backdrop they would be captured as part of
-           the page and followed as moving parts. -->
-      <div class="hero over">
-        <LiquidGlass
-          v-bind="glass"
-          :source="hero"
-          :interactive="interactive"
-          as="button"
-          type="button"
-          class="lens round"
-          aria-label="Press me"
-        >
-          <svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14" /></svg>
-        </LiquidGlass>
-        <LiquidGlass v-bind="glass" :source="hero" class="lens card" :radius="28">
-          <h2>Content stays real DOM</h2>
-          <p>
-            Select it, tab to
-            <a href="https://github.com/MahbodHastam/liquid-glass#readme">this link</a>, read it
-            aloud.
-          </p>
-        </LiquidGlass>
+          </div>
+        </div>
       </div>
-    </main>
 
-    <aside v-show="open" id="controls" class="rail" aria-label="Controls">
-      <header>
-        <h2>Controls</h2>
-        <button type="button" class="quiet" @click="Object.assign(params, DEFAULTS)">Reset</button>
-      </header>
-      <fieldset v-for="[title, sliders] in groups" :key="title">
-        <legend>{{ title }}</legend>
-        <label v-for="[key, min, max, step] in sliders" :key="key">
-          <span>{{ key }} <output>{{ params[key] }}</output></span>
-          <input v-model.number="params[key]" type="range" :min="min" :max="max" :step="step" />
-        </label>
-        <label v-if="title === 'Light'"><span>tint</span><input v-model="params.tint" /></label>
-      </fieldset>
-      <fieldset>
-        <legend>Behaviour</legend>
-        <label class="line"
-          ><span>quality</span>
-          <select v-model="quality">
-            <option v-for="q in ['auto', 'high', 'medium', 'low', 'off']" :key="q">{{ q }}</option>
-          </select>
-        </label>
-        <label class="line"
-          ><span>reducedMotion</span>
-          <select v-model="reducedMotion">
-            <option v-for="q in ['auto', 'static', 'fallback', 'ignore']" :key="q">{{ q }}</option>
-          </select>
-        </label>
-        <label class="line"
-          ><span>interactive</span><input v-model="interactive" type="checkbox"
-        /></label>
-        <label class="line"
-          ><span>disabled (CSS fallback)</span><input v-model="disabled" type="checkbox"
-        /></label>
-      </fieldset>
-      <p class="mono">
-        OS prefs: reduce-motion {{ prefs.reducedMotion.value }} · reduce-transparency
-        {{ prefs.reducedTransparency.value }} · contrast {{ prefs.moreContrast.value }} · save-data
-        {{ prefs.saveData.value }}
-      </p>
-      <p class="mono" data-testid="stats">
-        {{ stats }}
-      </p>
-    </aside>
+      <aside
+        :inert="open === false"
+        id="controls"
+        ref="rail"
+        :style="{ translate: pull ? `0 ${pull}px` : undefined }"
+        @keydown.esc="isDrawer() && toggle()"
+        class="rail"
+        :class="{ undecided: open === null, pulling }"
+        aria-label="Controls"
+      >
+        <header @mousedown.prevent @pointerdown="grabDrawer">
+          <button type="button" class="grip" aria-label="Close controls" @click="tapGrip" />
+          <h2>Controls</h2>
+          <button type="button" class="quiet" @click="reset">Reset</button>
+        </header>
+        <fieldset v-for="[title, sliders] in groups" :key="title">
+          <legend>{{ title }}</legend>
+          <label v-for="[key, min, max, step] in sliders" :key="key">
+            <span>{{ key }} <output>{{ params[key] }}</output></span>
+            <input v-model.number="params[key]" type="range" :min="min" :max="max" :step="step" />
+          </label>
+          <label v-if="title === 'Light'"><span>tint</span><input v-model="params.tint" /></label>
+        </fieldset>
+        <fieldset>
+          <legend>Behaviour</legend>
+          <label class="line"
+            ><span>quality</span>
+            <select v-model="quality">
+              <option v-for="q in ['auto', 'high', 'medium', 'low', 'off']" :key="q">
+                {{ q }}
+              </option>
+            </select>
+          </label>
+          <label class="line"
+            ><span>reducedMotion</span>
+            <select v-model="reducedMotion">
+              <option v-for="q in ['auto', 'static', 'fallback', 'ignore']" :key="q">
+                {{ q }}
+              </option>
+            </select>
+          </label>
+          <label class="line"
+            ><span>interactive</span><input v-model="interactive" type="checkbox"
+          /></label>
+          <div class="feel" :class="{ off: !interactive }" :inert="!interactive">
+            <div>
+              <label v-for="[key, max] in feelSliders" :key="key">
+                <span>{{ key }} <output>{{ feel[key] }}</output></span>
+                <input v-model.number="feel[key]" type="range" min="0" :max="max" step="0.05" />
+              </label>
+            </div>
+          </div>
+          <label class="line"
+            ><span>disabled (CSS fallback)</span><input v-model="disabled" type="checkbox"
+          /></label>
+        </fieldset>
+        <p class="mono">
+          OS prefs: reduce-motion {{ prefs.reducedMotion.value }} · reduce-transparency
+          {{ prefs.reducedTransparency.value }} · contrast {{ prefs.moreContrast.value }} ·
+          save-data
+          {{ prefs.saveData.value }}
+        </p>
+        <p class="mono" data-testid="stats">
+          {{ stats }}
+        </p>
+      </aside>
+    </div>
   </div>
 </template>
 
-<style>
+<style scoped>
 .desk {
-  max-width: 1680px;
+  --ease: cubic-bezier(0.32, 0.72, 0, 1);
+  max-width: 2000px;
   margin: 0 auto;
   padding: 72px 32px 32px;
 }
@@ -238,7 +419,10 @@ onBeforeUnmount(() => clearInterval(timer))
 .over {
   position: absolute;
   z-index: 1;
-  inset: 1px 1px auto;
+  inset: 1px;
+  height: auto;
+  min-height: 0;
+  padding: 0;
   overflow: visible;
   pointer-events: none;
 }
@@ -249,12 +433,12 @@ onBeforeUnmount(() => clearInterval(timer))
   z-index: 3;
   left: 47%;
   top: 23%;
-  width: 210px;
-  height: 132px;
-  border-radius: 38px;
+  width: clamp(170px, 14.6vw, 280px);
+  aspect-ratio: 210 / 132;
+  border-radius: clamp(32px, 2.6vw, 50px);
   display: grid;
   place-items: center;
-  font-size: 18px;
+  font-size: clamp(17px, 1.25vw, 23px);
   text-shadow: 0 1px 8px rgb(0 0 0 / 0.5);
   cursor: grab;
   touch-action: none;
@@ -267,8 +451,8 @@ onBeforeUnmount(() => clearInterval(timer))
 .round {
   right: 11%;
   top: 27%;
-  width: 68px;
-  height: 68px;
+  width: clamp(60px, 4.7vw, 90px);
+  aspect-ratio: 1;
   padding: 0;
   border: 0;
   border-radius: 50%;
@@ -283,23 +467,41 @@ onBeforeUnmount(() => clearInterval(timer))
   stroke: #fff;
   stroke-width: 2;
 }
-.card {
-  right: var(--edge);
-  bottom: 88px;
-  width: min(330px, 82%);
-  padding: 20px 24px;
-  text-shadow: 0 1px 8px rgb(0 0 0 / 0.6);
+/* The labels leave and arrive on the side the controls do: the right, or the bottom on small screens.
+   The new one sets off once the old one is nearly out. */
+.swap {
+  --away: translateX(calc(100% + 28px));
+  display: inline-grid;
+  overflow: hidden;
 }
-.card h2 {
-  font-size: 20px;
+.swap span {
+  grid-area: 1 / 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: inherit;
 }
-.card p {
-  margin-top: 4px;
-  color: #dcdce6;
+.swap .off {
+  visibility: hidden;
+  opacity: 0;
+  transform: var(--away);
 }
-.card a {
-  text-decoration: underline;
-  text-underline-offset: 3px;
+/* not before the first press, or it would play as the page loads */
+.swap.used span {
+  transition:
+    transform 0.4s 0.16s var(--ease),
+    opacity 0.25s 0.16s;
+}
+.swap.used .off {
+  transition:
+    transform 0.22s cubic-bezier(0.5, 0, 0.9, 0.5),
+    opacity 0.1s 0.12s,
+    visibility 0s 0.22s;
+}
+@media (max-width: 1199px) {
+  .swap {
+    --away: translateY(48px);
+  }
 }
 
 .rail {
@@ -363,6 +565,25 @@ onBeforeUnmount(() => clearInterval(timer))
   justify-content: space-between;
   min-height: 36px;
 }
+.rail .feel {
+  display: grid;
+  grid-template-rows: 1fr;
+  transition:
+    grid-template-rows 0.4s var(--ease),
+    opacity 0.3s,
+    filter 0.4s;
+}
+.rail .feel.off {
+  grid-template-rows: 0fr;
+  opacity: 0;
+  filter: blur(8px);
+}
+.rail .feel > div {
+  min-height: 0;
+  overflow: hidden;
+  padding-left: 14px;
+  border-left: 1px solid var(--line);
+}
 .rail input:not([type]),
 .rail select {
   padding: 6px 10px;
@@ -413,32 +634,172 @@ onBeforeUnmount(() => clearInterval(timer))
     12px/1.5 ui-monospace,
     monospace;
 }
+/* on its way out it turns to glass over the page, blurs and fades */
+.rail {
+  transition:
+    background-color 0.3s,
+    border-color 0.3s,
+    backdrop-filter 0.3s,
+    -webkit-backdrop-filter 0.3s,
+    filter 0.55s var(--ease),
+    opacity 0.45s 0.08s,
+    transform 0.55s var(--ease),
+    visibility 0.55s;
+}
+.closed .rail {
+  visibility: hidden;
+  opacity: 0;
+  border-color: rgb(255 255 255 / 0.45);
+  background-color: rgb(120 126 255 / 0.12);
+  backdrop-filter: blur(18px) saturate(1.6);
+  -webkit-backdrop-filter: blur(18px) saturate(1.6);
+  filter: blur(14px);
+  transform: translateY(40px) scale(0.97);
+}
+.grip {
+  display: none;
+}
+@media (max-width: 1199px) {
+  .desk .undecided {
+    display: none;
+  }
+  /* room to scroll the page clear of the drawer */
+  .desk.closed {
+    transition: padding-bottom 0.55s var(--ease);
+  }
+  .desk.opened {
+    padding-bottom: calc(56svh + 12px);
+  }
+  .rail {
+    --side: max(20px, env(safe-area-inset-left));
+    inset: auto 0 0;
+    max-width: 640px;
+    max-height: 56svh;
+    margin-inline: auto;
+    padding: 0 var(--side) calc(20px + env(safe-area-inset-bottom));
+    border-bottom: 0;
+    border-radius: 24px 24px 0 0;
+    box-shadow: 0 -16px 48px rgb(0 0 0 / 0.55);
+    transition:
+      background-color 0.3s,
+      border-color 0.3s,
+      backdrop-filter 0.3s,
+      -webkit-backdrop-filter 0.3s,
+      filter 0.45s,
+      opacity 0.3s 0.2s,
+      transform 0.5s var(--ease),
+      translate 0.5s var(--ease),
+      visibility 0.55s;
+  }
+  .closed .rail {
+    transform: translateY(100%);
+  }
+  .rail.pulling {
+    transition: none;
+  }
+  .rail header {
+    position: sticky;
+    z-index: 1;
+    top: 0;
+    margin-inline: calc(var(--side) * -1);
+    padding: 26px var(--side) 8px;
+    background: #0a0a0c;
+    cursor: grab;
+    touch-action: none;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+  .closed .rail header {
+    background: none;
+  }
+  .rail header .grip {
+    display: block;
+    position: absolute;
+    top: 0;
+    left: calc(50% - 44px);
+    width: 88px;
+    height: 28px;
+    padding: 0;
+  }
+  .grip::before {
+    content: '';
+    position: absolute;
+    inset: 10px 24px auto;
+    height: 5px;
+    border-radius: 9px;
+    background: #55555f;
+  }
+  .rail label {
+    padding-block: 6px;
+  }
+  .rail [type='range'] {
+    height: 32px;
+  }
+}
 @media (min-width: 1200px) {
-  .docked {
+  .desk {
     display: grid;
     grid-template-columns: minmax(0, 1fr) 280px;
-    gap: 16px;
+    column-gap: 16px;
     align-items: start;
+    transition:
+      grid-template-columns 0.55s var(--ease),
+      column-gap 0.55s var(--ease);
   }
+  .desk.closed {
+    grid-template-columns: minmax(0, 1fr) 0px;
+    column-gap: 0;
+  }
+  /* always as wide, and held at the right: the page grows underneath it and nothing wraps */
   .rail {
     position: sticky;
     inset: 16px auto auto;
+    justify-self: end;
+    width: 280px;
     max-height: calc(100svh - 104px);
+  }
+  .closed .rail {
+    transform: translateX(24px) scale(0.97);
+  }
+  /* not a share of the page, or the text would wrap differently on the way */
+  .copy {
+    width: min(28vw, 580px);
   }
 }
 @media (max-width: 860px) {
   .desk {
     padding: 60px 12px 12px;
   }
+  /* on the left and the right half of the sculpture, wherever the picture is cropped */
   .drag {
-    left: 8%;
-    top: 510px;
-    width: 170px;
-    height: 110px;
+    top: auto;
+    bottom: calc(var(--pic) * 0.56);
+    left: max(16px, calc(73% - var(--pic) * 0.44));
   }
   .round {
-    right: 10%;
-    top: 560px;
+    top: auto;
+    bottom: calc(var(--pic) * 0.5);
+    right: auto;
+    left: min(calc(73% + var(--pic) * 0.13), calc(100% - 80px));
   }
+}
+@media (prefers-reduced-motion: reduce) {
+  .desk,
+  .rail,
+  .rail .feel,
+  .swap.used span,
+  .swap.used .off {
+    transition: none;
+  }
+}
+.status {
+  left: auto;
+}
+.fps {
+  justify-content: flex-end;
+  min-width: 7ch;
+  margin-left: -12px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 </style>

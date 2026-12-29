@@ -17,18 +17,18 @@ async function ready(page: Page) {
       () => !!document.createElement('canvas').getContext('webgl2'),
     )
     if (!hasWebGL2) {
-      await expect.poll(() => states(page)).toEqual(['fallback', 'fallback', 'fallback'])
+      await expect.poll(() => states(page)).toEqual(['fallback', 'fallback'])
       test.skip(true, 'Firefox has no WebGL2 in this environment')
     }
   }
-  await expect.poll(() => states(page), { timeout: 15_000 }).toEqual(['webgl', 'webgl', 'webgl'])
+  await expect.poll(() => states(page), { timeout: 15_000 }).toEqual(['webgl', 'webgl'])
 }
 
 test('all lenses upgrade to WebGL with one shared context', async ({ page }) => {
   await ready(page)
   // canvases are decorative and never focusable
   const canvases = page.locator('canvas[data-lg-canvas]')
-  await expect(canvases).toHaveCount(3)
+  await expect(canvases).toHaveCount(2)
   for (const c of await canvases.all()) {
     await expect(c).toHaveAttribute('aria-hidden', 'true')
     await expect(c).toHaveCSS('pointer-events', 'none')
@@ -96,9 +96,9 @@ test('context loss falls back to CSS and restores', async ({ page }) => {
     ;(window as any).__ext = r.gl.getExtension('WEBGL_lose_context')
     ;(window as any).__ext.loseContext()
   })
-  await expect.poll(() => states(page)).toEqual(['fallback', 'fallback', 'fallback'])
+  await expect.poll(() => states(page)).toEqual(['fallback', 'fallback'])
   await page.evaluate(() => (window as any).__ext.restoreContext())
-  await expect.poll(() => states(page), { timeout: 10_000 }).toEqual(['webgl', 'webgl', 'webgl'])
+  await expect.poll(() => states(page), { timeout: 10_000 }).toEqual(['webgl', 'webgl'])
 })
 
 test('forced colours and more contrast never draw glass', async ({ page, browserName }) => {
@@ -106,13 +106,13 @@ test('forced colours and more contrast never draw glass', async ({ page, browser
   await page.emulateMedia({ forcedColors: 'active' })
   await page.goto('/')
   await page.waitForTimeout(1000)
-  expect(await states(page)).toEqual(['fallback', 'fallback', 'fallback'])
+  expect(await states(page)).toEqual(['fallback', 'fallback'])
   await page.emulateMedia({ forcedColors: 'none', contrast: 'more' })
   await page.waitForTimeout(300)
-  expect(await states(page)).toEqual(['fallback', 'fallback', 'fallback'])
+  expect(await states(page)).toEqual(['fallback', 'fallback'])
   // runtime toggle back → glass again
   await page.emulateMedia({ contrast: 'no-preference' })
-  await expect.poll(() => states(page)).toEqual(['webgl', 'webgl', 'webgl'])
+  await expect.poll(() => states(page)).toEqual(['webgl', 'webgl'])
 })
 
 test('capture library is only fetched for snapshot backdrops', async ({ page }) => {
