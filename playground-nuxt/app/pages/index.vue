@@ -1,4 +1,6 @@
 <script setup lang="ts">
+// imported, not a template src: in dev that would be a path outside what Nuxt serves
+import shell from '../../../playground/src/shell.webp'
 // Module fixture: exercised by e2e/nuxt.spec.ts (SSR fallback, hydration, WebGL upgrade).
 // auto-imported by the module
 const { reducedMotion } = useLiquidGlassPreferences()
@@ -56,11 +58,11 @@ useHead({
 
 <template>
   <!-- the whole window is the backdrop, so the button has something to refract wherever it goes -->
-  <LiquidGlassBackdrop as="main" class="night" :capture-scale="1">
+  <LiquidGlassBackdrop as="main" class="playground night" :capture-scale="1">
     <div class="sheets">
       <div class="sheet">
         <section class="hero">
-          <img ref="img" src="/shell.webp" alt="" class="shell" />
+          <img ref="img" :src="shell" alt="" class="shell" draggable="false" />
           <LiquidGlass
             :source="img"
             :radius="40"
@@ -131,7 +133,11 @@ useHead({
 </template>
 
 <style>
-.night {
+body {
+  margin: 0;
+  background: #020205;
+}
+.playground.night {
   position: relative;
   padding: 72px 32px 32px;
   background:
@@ -211,7 +217,7 @@ useHead({
   color: #6d78ff;
 }
 @media (max-width: 860px) {
-  .night {
+  .playground.night {
     padding: 60px 12px 12px;
   }
   .floating {
