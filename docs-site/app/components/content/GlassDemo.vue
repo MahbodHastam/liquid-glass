@@ -8,8 +8,6 @@ const props = withDefaults(
     frost?: number
     light?: number
     tint?: string
-    /** Adds pressable glass next to the draggable one. */
-    controls?: boolean
   }>(),
   {
     blur: 0,
@@ -28,22 +26,6 @@ const canvas = ref<HTMLCanvasElement | null>(null)
 const lens = ref<{ $el?: HTMLElement; refresh?: () => Promise<void> } | null>(null)
 const lensEl = computed(() => lens.value?.$el ?? null)
 const source = shallowRef<HTMLCanvasElement | null>(null)
-
-const playing = ref(false)
-const button = computed(() => ({
-  as: 'button',
-  type: 'button',
-  interactive: true,
-  quality: 'high' as const,
-  source: source.value,
-  blur: props.blur,
-  refraction: props.refraction,
-  zoom: props.zoom,
-  aberration: props.aberration,
-  frost: props.frost,
-  light: props.light,
-  tint: props.tint,
-}))
 
 const pos = reactive({ x: 0, y: 0 })
 const dragging = ref(false)
@@ -136,31 +118,8 @@ function onUp() {
 </script>
 
 <template>
-  <div ref="root" class="glass-demo" :class="{ 'has-controls': props.controls }">
+  <div ref="root" class="glass-demo">
     <canvas ref="canvas" class="glass-demo__bg" aria-hidden="true" />
-    <template v-if="props.controls">
-      <LiquidGlass v-bind="button" class="glass-demo__button glass-demo__press"
-        >Press me</LiquidGlass
-      >
-      <div class="glass-demo__player">
-        <LiquidGlass v-bind="button" class="glass-demo__button is-round" aria-label="Previous">
-          <svg viewBox="0 0 24 24"><path d="M12 5v14L2.500 12zM21.500 5v14L12 12z" /></svg>
-        </LiquidGlass>
-        <LiquidGlass
-          v-bind="button"
-          class="glass-demo__button is-round is-big"
-          :aria-label="playing ? 'Pause' : 'Play'"
-          @click="playing = !playing"
-        >
-          <svg viewBox="0 0 24 24">
-            <path :d="playing ? 'M6 4h4v16H6zM14 4h4v16h-4z' : 'M7 4v16l13-8z'" />
-          </svg>
-        </LiquidGlass>
-        <LiquidGlass v-bind="button" class="glass-demo__button is-round" aria-label="Next">
-          <svg viewBox="0 0 24 24"><path d="M12 5v14l9.500-7zM2.500 5v14L12 12z" /></svg>
-        </LiquidGlass>
-      </div>
-    </template>
     <LiquidGlass
       ref="lens"
       quality="high"
@@ -217,79 +176,5 @@ function onUp() {
 }
 .glass-demo__lens.is-dragging {
   cursor: grabbing;
-}
-.glass-demo.has-controls {
-  container-type: inline-size;
-  min-height: 22rem;
-}
-.glass-demo__button {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  color: white;
-  font-weight: 600;
-  text-shadow: 0 1px 8px rgb(0 0 0 / 0.35);
-  background: rgb(255 255 255 / 0.12);
-  cursor: pointer;
-  user-select: none;
-  touch-action: none;
-  -webkit-tap-highlight-color: transparent;
-}
-.glass-demo__button:focus-visible {
-  outline: 3px solid white;
-  outline-offset: 4px;
-}
-.glass-demo__button svg {
-  width: 45%;
-  fill: currentColor;
-  filter: drop-shadow(0 1px 4px rgb(0 0 0 / 0.35));
-}
-.glass-demo__press {
-  position: absolute;
-  left: 7%;
-  top: calc(50% - 1.75rem);
-  height: 3.5rem;
-  padding-inline: 2.25rem;
-  border-radius: 999px;
-}
-.glass-demo__player {
-  position: absolute;
-  right: 7%;
-  top: calc(50% - 2.25rem);
-  display: flex;
-  align-items: center;
-  gap: 0.75rem;
-  height: 4.5rem;
-}
-.is-round {
-  width: 3.25rem;
-  aspect-ratio: 1;
-  border-radius: 50%;
-}
-.is-big {
-  width: 4.5rem;
-}
-@container (max-width: 44rem) {
-  .glass-demo__press,
-  .glass-demo__player {
-    top: 1.25rem;
-  }
-  .glass-demo__press {
-    left: 1rem;
-    height: 3rem;
-    margin-top: 0.25rem;
-    padding-inline: 1.25rem;
-  }
-  .glass-demo__player {
-    right: 1rem;
-    gap: 0.5rem;
-    height: 3.5rem;
-  }
-  .is-round {
-    width: 2.75rem;
-  }
-  .is-big {
-    width: 3.5rem;
-  }
 }
 </style>
