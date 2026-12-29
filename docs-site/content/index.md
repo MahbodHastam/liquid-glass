@@ -36,7 +36,7 @@ A WebGL2 shader that bends, magnifies and tints what's behind it. It does no wor
 ::
 
 ::u-container
-:glass-demo{tint="rgb(255 255 255 / 0.08)"}
+:glass-demo{controls tint="rgb(255 255 255 / 0.08)"}
 
   :::card-group
   ::::card
@@ -52,7 +52,7 @@ A WebGL2 shader that bends, magnifies and tints what's behind it. It does no wor
   icon: i-lucide-gauge
   title: Quiet when idle
   ---
-  Frames are drawn only when something changes, and every lens on the page shares one WebGL context. The whole thing is about 12 KiB min+gzip.
+  Frames are drawn only when something changes, and every lens on the page shares one WebGL context. The whole thing is about 14 KiB min+gzip.
   ::::
 
   ::::card
