@@ -2,6 +2,15 @@ export default defineAppConfig({
   docus: {
     locale: 'en',
   },
+  header: {
+    title: 'Liquid Glass',
+    logo: {
+      light: '/logo.svg',
+      dark: '/logo.svg',
+      favicon: '/favicon.svg',
+      alt: 'Liquid Glass',
+    },
+  },
   seo: {
     title: 'Liquid Glass',
     description:
