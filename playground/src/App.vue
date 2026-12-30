@@ -1,12 +1,18 @@
 <script setup lang="ts">
-import type { QualitySetting, ReducedMotionMode } from '@mahbodhastam/liquid-glass'
+import type {
+  GlassVariant,
+  GlassVariantName,
+  QualitySetting,
+  ReducedMotionMode,
+} from '@mahbodhastam/liquid-glass'
 import {
   LiquidGlass,
   LiquidGlassBackdrop,
   useLiquidGlassPreferences,
 } from '@mahbodhastam/liquid-glass'
 import { DEFAULT_INTERACTIVE, SNAP_ATTR, peekRenderer } from '@mahbodhastam/liquid-glass/core'
-import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
+import { variants } from '@mahbodhastam/liquid-glass/variants'
+import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import './theme.css'
 
 // also the home page of docs-site, where it is rendered on the server first
@@ -27,8 +33,16 @@ const DEFAULTS = {
   edgeGlow: 0.35,
   edgeWidth: 0.2,
   tint: 'rgb(255 255 255 / 0.05)',
+  patternSize: 28,
+  patternAngle: 0,
+  patternDepth: 0.6,
 }
 const params = reactive({ ...DEFAULTS })
+const variant = ref<GlassVariantName>('clear')
+const chosen = computed<GlassVariant>(() => variants[variant.value])
+// the sliders are props, which win over what a variant sets, so they have to start from there
+const restyle = () => Object.assign(params, DEFAULTS, chosen.value.defaults)
+watch(variant, restyle)
 const groups: Array<[string, Array<[keyof typeof params, number, number, number]>]> = [
   [
     'Glass',
@@ -39,6 +53,14 @@ const groups: Array<[string, Array<[keyof typeof params, number, number, number]
       ['aberration', 0, 1, 0.01],
       ['frost', 0, 1, 0.01],
       ['opacity', 0, 1, 0.01],
+    ],
+  ],
+  [
+    'Pattern',
+    [
+      ['patternSize', 4, 120, 1],
+      ['patternAngle', -90, 90, 1],
+      ['patternDepth', 0, 1, 0.01],
     ],
   ],
   [
@@ -63,7 +85,7 @@ const feelSliders: Array<[keyof typeof feel, number]> = [
 ]
 const jelly = computed(() => interactive.value && { ...feel })
 function reset() {
-  Object.assign(params, DEFAULTS)
+  restyle()
   Object.assign(feel, DEFAULT_INTERACTIVE)
 }
 const disabled = ref(false)
@@ -71,6 +93,7 @@ const prefs = useLiquidGlassPreferences()
 
 const glass = computed(() => ({
   ...params,
+  variant: variant.value,
   quality: quality.value,
   reducedMotion: reducedMotion.value,
   disabled: disabled.value,
@@ -361,7 +384,17 @@ onBeforeUnmount(() => {
           <h2>Controls</h2>
           <button type="button" class="quiet" @click="reset">Reset</button>
         </header>
-        <fieldset v-for="[title, sliders] in groups" :key="title">
+        <label class="line"
+          ><span>variant</span>
+          <select v-model="variant">
+            <option v-for="(_, name) in variants" :key="name">{{ name }}</option>
+          </select>
+        </label>
+        <fieldset
+          v-for="[title, sliders] in groups"
+          v-show="title !== 'Pattern' || chosen.surface"
+          :key="title"
+        >
           <legend>{{ title }}</legend>
           <label v-for="[key, min, max, step] in sliders" :key="key">
             <span>{{ key }} <output>{{ params[key] }}</output></span>

@@ -4,7 +4,7 @@ import type { LensOptions } from './lens'
 import type { MotionTracker } from './motion'
 import type { MotionPolicy, UserPreferences } from './preferences'
 import type { QualitySetting, QualityTier, TierSettings } from './quality'
-import type { GlassVariant } from './shaders'
+import type { GlassFeatures } from './shaders'
 import { createProgram, createTarget, createTexture, deleteTarget, pollProgram } from './gl'
 import { Lens } from './lens'
 import { trackMotion } from './motion'
@@ -17,7 +17,8 @@ import {
 } from './preferences'
 import { AdaptiveQuality, initialTier, readDeviceHints, TIERS } from './quality'
 import { Scheduler } from './scheduler'
-import { BLUR_DOWN_FRAG, BLUR_UP_FRAG, FULLSCREEN_VERT, glassFragSource } from './shaders'
+import { BLUR_DOWN_FRAG, BLUR_UP_FRAG, FULLSCREEN_VERT, GLASS_FRAG, glassFragHead } from './shaders'
+import clear from '../variants/clear'
 
 export interface RendererConfig {
   /** Upper bound on canvas device-pixel ratio. Default 1.5. */
@@ -109,8 +110,6 @@ export class Renderer {
   private down: Program | null = null
   private up: Program | null = null
   private glass = new Map<string, Program>()
-  /** The glass pass with motion blur. Ready before anyone scrolls, and never waited for. */
-  private smearProg: Program | null = null
   private vao: WebGLVertexArrayObject | null = null
   private cleanups: Array<() => void> = []
   private ro: ResizeObserver | null = null
@@ -183,12 +182,6 @@ export class Renderer {
     gl.bindVertexArray(this.vao)
     this.down = createProgram(gl, FULLSCREEN_VERT, BLUR_DOWN_FRAG, this.parallel)
     this.up = createProgram(gl, FULLSCREEN_VERT, BLUR_UP_FRAG, this.parallel)
-    this.smearProg = createProgram(
-      gl,
-      FULLSCREEN_VERT,
-      glassFragSource({ frost: true, motion: true }),
-      this.parallel,
-    )
   }
 
   private listen(): void {
@@ -491,13 +484,15 @@ export class Renderer {
 
     if (!pollProgram(gl, this.down!, this.parallel) || !pollProgram(gl, this.up!, this.parallel))
       return true
-    let again = !pollProgram(gl, this.smearProg!, this.parallel)
+    let again = false
 
     const active: Lens[] = []
     for (const l of this.lenses) {
       if (l.status.reason === null && l.source) active.push(l)
     }
     if (!active.length) return false
+    // motion blur has to be ready before anyone scrolls, and is never waited for
+    for (const l of active) if (l.variant && !this.smearProgram(l)) again = true
 
     // ---- motion. With no lens on screen there is nothing to follow, so nothing keeps running.
     const onScreen = active.some((l) => l.visible)
@@ -585,7 +580,7 @@ export class Renderer {
     }
 
     for (const l of active) {
-      if (!l.dirty || !l.visible || !l.uv || !l.cssW || !l.cssH || !l.ctx) continue
+      if (!l.dirty || !l.visible || !l.uv || !l.cssW || !l.cssH || !l.ctx || !l.variant) continue
       const s = this.sources.get(l.source!)
       if (!s?.hasPixels || !s.tex) continue
       const tier = settings(l)
@@ -597,14 +592,24 @@ export class Renderer {
         noAberration: !tier.aberration,
         noFrost: !tier.frost,
       })
-      const variant: GlassVariant = {
+      const features: GlassFeatures = {
         aberration: shader.aberration > 0,
         frost: shader.frost > 0,
         jelly: !!l.jelly,
+        surface: l.variant.surface,
       }
-      const smearing = this.smearProg!.ready && isSmeared(l) && !l.jelly?.active
-      const prog = smearing ? this.smearProg : this.glassProgram(variant)
+      const smear = isSmeared(l) && !l.jelly?.active ? this.smearProgram(l) : null
+      const smearing = !!smear?.ready
+      const prog = smearing ? smear : this.glassProgram(features)
       if (!prog) {
+        again = true
+        continue
+      }
+      if (prog.failed && l.variant.surface) {
+        // a mistake in the variant is no reason to go without glass
+        if (process.env.NODE_ENV !== 'production')
+          console.error(`[liquid-glass] variant "${l.variant.name}" does not compile, using clear`)
+        l.variant = clear
         again = true
         continue
       }
@@ -618,14 +623,15 @@ export class Renderer {
       const texelsPerCss = live ? live.scale : s.w / Math.max(1, l.source!.cssSize.width)
       const plan = blurPlan(l.params.blur * texelsPerCss)
       if (plan.passes > 0) plan.passes = Math.max(1, plan.passes + tier.blurPassBias)
-      // How far outside its own box the lens can sample. Refraction isn't in here: it only bends inward,
-      // and by less than the lens is wide.
+      // How far outside its own box the lens can sample. The dome isn't in here: it only bends inward,
+      // and by less than the lens is wide. A pattern bends every way, by up to 0.3 of the thickness.
+      const relief = l.variant.surface ? depthPx(l, shader.refraction) * 0.6 * shader.pattern[3] : 0
       const region = live?.compose(
         gl,
         l,
         s.tex,
         plan.passes,
-        6 + l.params.blur * 2 + (smearing ? SMEAR_MAX / 2 : 0),
+        6 + l.params.blur * 2 + relief + (smearing ? SMEAR_MAX / 2 : 0),
       )
       if (live && !region) {
         again = true
@@ -636,7 +642,7 @@ export class Renderer {
 
       this.drawGlass(gl, l, prog, tex, region?.uv ?? l.uv, shader)
       l.drawnAt = now
-      this.stats.tapsPerPixel = smearing ? 4 : variant.aberration ? 3 : 1
+      this.stats.tapsPerPixel = smearing ? 4 : features.aberration ? 3 : 1
       l.dirty = false
       if (!l.ready) {
         l.ready = true
@@ -666,12 +672,17 @@ export class Renderer {
     return was || isSmeared(l)
   }
 
-  private glassProgram(v: GlassVariant): Program | null {
+  private smearProgram(l: Lens): Program | null {
+    return this.glassProgram({ frost: true, motion: true, surface: l.variant!.surface })
+  }
+
+  /** Null while it compiles. */
+  private glassProgram(f: GlassFeatures): Program | null {
     const gl = this.gl!
-    const key = glassFragSource(v)
+    const key = glassFragHead(f)
     let p = this.glass.get(key)
     if (!p) {
-      p = createProgram(gl, FULLSCREEN_VERT, key, this.parallel) ?? undefined
+      p = createProgram(gl, FULLSCREEN_VERT, key + GLASS_FRAG, this.parallel) ?? undefined
       if (!p) return null
       this.glass.set(key, p)
     }
@@ -785,6 +796,7 @@ export class Renderer {
       u_edgeWidth: [1 + sp.edgeWidth * minSide * 0.12],
       u_tint: sp.tint,
       u_opacity: [sp.opacity],
+      u_pattern: sp.pattern,
       u_bleed: [l.bleed],
       // a clipped lens has no room to bend, there the element itself is stretched
       u_pull: (l.bleed && jelly?.pull) || [0, 0],

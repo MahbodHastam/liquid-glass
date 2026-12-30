@@ -3,6 +3,7 @@ import {
   acquireMediaSource,
   configureRenderer,
   getRenderer,
+  loadVariant,
   peekRenderer,
   resolveParams,
 } from '@mahbodhastam/liquid-glass/core'
@@ -18,14 +19,19 @@ if (present === 'copy' || present === 'bitmap') configureRenderer({ present })
 ;(window as any).__lg = {
   acquireMediaSource,
   getRenderer,
+  loadVariant,
   peekRenderer,
   resolveParams,
 }
 
-// /?motion: a page full of motion. Loaded on its own so the main demo stays as it is.
-const root = new URLSearchParams(location.search).has('motion')
+// /?motion: a page full of motion. /?variants: all variants side by side. Loaded on their own so the
+// main demo stays as it is.
+const query = new URLSearchParams(location.search)
+const root = query.has('motion')
   ? defineAsyncComponent(() => import('./Motion.vue'))
-  : App
+  : query.has('variants')
+    ? defineAsyncComponent(() => import('./Variants.vue'))
+    : App
 
 createApp(root)
   .use(

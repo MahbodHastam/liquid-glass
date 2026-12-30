@@ -7,8 +7,9 @@ import { basename } from 'node:path'
 import { gzipSync } from 'node:zlib'
 import { build } from 'esbuild'
 
-const BUDGET = 15 * 1000
+const BUDGET = 15.5 * 1000
 const LAZY_BUDGET = 9.5 * 1024 // without snapDOM itself
+const VARIANTS_BUDGET = 4 * 1024 // all built-in variants together
 const entries = ['dist/index.js', 'dist/core.js']
 
 let failed = false
@@ -70,11 +71,18 @@ for (const entry of entries) {
     }
   }
   const lazy = outputFiles.filter((f) => ![...eager].some((p) => f.path.endsWith(p)))
-  if (lazy.length)
-    check(
-      `  on demand (${lazy.map((f) => basename(f.path).split('-')[0]).join(' + ')})`,
-      lazy.reduce((n, f) => n + gz(f.contents), 0),
-      LAZY_BUDGET,
-    )
+  // a page can use either without the other
+  const isVariants = (f: { path: string }) => basename(f.path).startsWith('variants')
+  for (const [files, budget] of [
+    [lazy.filter((f) => !isVariants(f)), LAZY_BUDGET],
+    [lazy.filter(isVariants), VARIANTS_BUDGET],
+  ] as const) {
+    if (files.length)
+      check(
+        `  on demand (${files.map((f) => basename(f.path).split('-')[0]).join(' + ')})`,
+        files.reduce((n, f) => n + gz(f.contents), 0),
+        budget,
+      )
+  }
 }
 process.exit(failed ? 1 : 0)

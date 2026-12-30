@@ -4,6 +4,7 @@ import type { BackdropSource } from '../core/backdrop/types'
 import type { GlassParams } from '../core/params'
 import type { ReducedMotionMode } from '../core/preferences'
 import type { QualitySetting } from '../core/quality'
+import type { GlassVariant, GlassVariantName } from '../core/variants'
 
 export interface LiquidGlassConfig {
   /** Default quality for every lens. Default 'auto'. */
@@ -12,6 +13,8 @@ export interface LiquidGlassConfig {
   maxDpr?: number
   /** Default reduced-motion behaviour. Default 'auto'. */
   reducedMotion?: ReducedMotionMode
+  /** Default style of glass. Default 'clear'. */
+  variant?: GlassVariantName | GlassVariant
   /** Default effect parameters merged under each lens's props. */
   defaults?: GlassParams
   /**
