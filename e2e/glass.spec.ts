@@ -27,7 +27,6 @@ async function ready(page: Page) {
 
 test('all lenses upgrade to WebGL with one shared context', async ({ page }) => {
   await ready(page)
-  // canvases are decorative and never focusable
   const canvases = page.locator('canvas[data-lg-canvas]')
   await expect(canvases).toHaveCount(2)
   for (const c of await canvases.all()) {
@@ -42,7 +41,6 @@ test('idle: zero rAF requests and zero draws', async ({ page }) => {
   await ready(page)
   await captured(page)
   const before = await stats(page)
-  // where each call came from, so that a failure says who made it
   const rafCalls = await page.evaluate(async () => {
     const calls: string[] = []
     const orig = window.requestAnimationFrame
@@ -112,7 +110,6 @@ test('forced colours and more contrast never draw glass', async ({ page, browser
   await page.emulateMedia({ forcedColors: 'none', contrast: 'more' })
   await page.waitForTimeout(300)
   expect(await states(page)).toEqual(['fallback', 'fallback'])
-  // runtime toggle back → glass again
   await page.emulateMedia({ contrast: 'no-preference' })
   await expect.poll(() => states(page)).toEqual(['webgl', 'webgl'])
 })

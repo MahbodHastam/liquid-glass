@@ -61,7 +61,6 @@ async function mismatch(page: Page, lens = 'bar') {
 /** Antialiasing differs along edges. Anything missing or misplaced is well above this. */
 const EDGES = 1.5
 
-/** Bring a tile under the bar, replay its reveal and stop it part way. */
 async function freezeReveal(page: Page, id: string, lens = 'bar') {
   await page.evaluate(
     ([id, lens]) => {
@@ -110,7 +109,6 @@ test('glass shows AOS reveals half way through', async ({ page, browserName }) =
     await freezeReveal(page, `aos-${fx}`)
     expect(await mismatch(page), fx).toBeLessThan(EDGES)
   }
-  // the page itself was captured once, and never again for any of this
   expect((await stats(page)).uploads).toBe(uploads)
 })
 
@@ -269,7 +267,7 @@ test('the backdrop is smeared while it scrolls past, and sharp again after', asy
   await open(page, '&plain&still')
   const taps = await scroll(page, 20, 30)
   expect(taps.filter((t) => t === 4).length).toBeGreaterThan(15)
-  await page.waitForTimeout(1500) // reveals end
+  await page.waitForTimeout(1500)
   expect((await stats(page)).tapsPerPixel).toBeLessThan(4)
   const before = await stats(page)
   await page.waitForTimeout(500)
@@ -311,7 +309,7 @@ test('parts are captured in time during one long scroll', async ({ page }) => {
 })
 
 test('motion away from every lens is only checked now and then', async ({ page }) => {
-  await open(page, '') // the page's loops are running
+  await open(page, '')
   const busy = await stats(page)
   await page.waitForTimeout(1000)
   const busyAfter = await stats(page)

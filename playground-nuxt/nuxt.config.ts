@@ -2,7 +2,6 @@ import { fileURLToPath } from 'node:url'
 
 export default defineNuxtConfig({
   modules: ['@mahbodhastam/liquid-glass/nuxt'],
-  // the look is shared with the Vue playground
   css: [fileURLToPath(new URL('../playground/src/theme.css', import.meta.url))],
   ssr: true,
   devtools: { enabled: false },

@@ -76,7 +76,6 @@ const glass = computed(() => ({
   disabled: disabled.value,
 }))
 
-// draggable lens, kept inside the hero
 const pos = reactive({ x: 0, y: 0 })
 const pane = ref<{ $el: HTMLElement } | null>(null)
 let drag: { dx: number; dy: number } | null = null
@@ -102,7 +101,6 @@ function up() {
   drag = null
 }
 
-// controls are docked beside the page where there is room, and open over it where there isn't
 // null until the browser has said how wide it is: CSS decides then
 const open = ref<boolean | null>(null)
 
@@ -110,7 +108,7 @@ const open = ref<boolean | null>(null)
 // it has been taken again, so the pane refracts the picture itself in the meantime.
 const rail = ref<HTMLElement | null>(null)
 const button = ref<HTMLElement | null>(null)
-const handle = ref<HTMLElement | null>(null) // does the same from 1200px up
+const handle = ref<HTMLElement | null>(null)
 const used = ref(false)
 
 // On small screens they are a drawer at the bottom, which can be swiped away by its top.
@@ -516,7 +514,6 @@ onBeforeUnmount(() => {
     --away: translateY(48px);
   }
 }
-/* fills the gap between the sheet and the docked controls: only where they are docked */
 .handle {
   display: none;
   position: absolute;
@@ -692,7 +689,6 @@ onBeforeUnmount(() => {
     12px/1.5 ui-monospace,
     monospace;
 }
-/* on its way out it turns to glass over the page, blurs and fades */
 .rail {
   transition:
     background-color 0.3s,
@@ -721,7 +717,6 @@ onBeforeUnmount(() => {
   .desk .undecided {
     display: none;
   }
-  /* room to scroll the page clear of the drawer */
   .desk.closed {
     transition: padding-bottom 0.55s var(--ease);
   }
@@ -814,7 +809,6 @@ onBeforeUnmount(() => {
   .cta .swap {
     display: none;
   }
-  /* the only button left there, so it is the main one */
   .cta .btn.ghost {
     border-color: transparent;
     background: #fff;
@@ -843,7 +837,6 @@ onBeforeUnmount(() => {
   .desk {
     padding: 12px;
   }
-  /* on the left and the right half of the sculpture, wherever the picture is cropped */
   .drag {
     top: auto;
     bottom: calc(var(--pic) * 0.56);

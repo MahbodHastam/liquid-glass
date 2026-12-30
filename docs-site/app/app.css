@@ -1,8 +1,3 @@
-/*
- * The docs in the look of the home page (playground/src/theme.css): dark sheets with thin borders on
- * a night sky, lit in cobalt. Docus adds this file after Tailwind and Nuxt UI. The classes that place
- * the sheets are in app.config.ts.
- */
 @theme static {
   --font-sans: 'Helvetica Neue', Helvetica, Arial, sans-serif;
 
@@ -67,7 +62,6 @@ body::before {
     linear-gradient(transparent 55%, #03051a);
 }
 
-/* ---- the article: `center` is there twice, the outer one holds the article and its contents list */
 .docs-center .docs-center {
   padding: 0 clamp(20px, 5.5%, 64px);
   border: 1px solid var(--line);
@@ -82,12 +76,10 @@ body::before {
   -webkit-background-clip: text;
 }
 
-/* ---- the sheets beside it */
 .docs-rail {
   scrollbar-width: thin;
   scrollbar-color: #3a3a46 transparent;
 }
-/* a page without headings has no contents list */
 .docs-right:not(:has(nav)) {
   display: none;
 }
@@ -98,7 +90,6 @@ body::before {
     border-top: 0;
     background: #0a0a0c;
   }
-  /* groups, divided like those of the controls */
   .docs-group + .docs-group {
     margin-top: 10px;
     padding-top: 12px;

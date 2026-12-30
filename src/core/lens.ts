@@ -38,7 +38,6 @@ export class Lens {
   autoRadius = 0
   visible = true
 
-  // flags
   dirty = true
   needsMeasure = true
   sizeDirty = true

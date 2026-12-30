@@ -2,13 +2,11 @@
 // imported, not a template src: in dev that would be a path outside what Nuxt serves
 import shell from '../../../playground/src/shell.webp'
 // Module fixture: exercised by e2e/nuxt.spec.ts (SSR fallback, hydration, WebGL upgrade).
-// auto-imported by the module
 const { reducedMotion } = useLiquidGlassPreferences()
 const img = ref<HTMLImageElement | null>(null)
 const glass = ref<HTMLElement | null>(null)
 const { isWebGL } = useLiquidGlass(glass, () => ({ source: img.value, radius: 24 }))
 
-// the floating button: fixed to the window, and kept inside it
 const floating = ref<{ $el: HTMLElement } | null>(null)
 const pos = reactive({ x: 0, y: 0 })
 let from: { x: number; y: number } | null = null

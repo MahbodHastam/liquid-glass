@@ -46,7 +46,6 @@ const glass = computed(() => ({
   tint: 'rgb(255 255 255 / 0.07)',
 }))
 
-// ---- backdrop: hard-edged waves, so that every bend of the glass shows
 const stage = ref<HTMLElement | null>(null)
 const art = ref<HTMLCanvasElement | null>(null)
 const source = shallowRef<HTMLCanvasElement | null>(null)
@@ -89,7 +88,6 @@ function paint() {
   }
 }
 
-// ---- the page moves this one itself, as an app would
 const pos = reactive({ x: 0, y: 0 })
 let from: { x: number; y: number } | null = null
 

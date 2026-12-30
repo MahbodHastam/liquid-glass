@@ -75,7 +75,6 @@ export interface BackdropSource {
   readonly live?: LiveBackdrop | null
 }
 
-/** Small helper shared by sources. */
 export class Emitter {
   private fns = new Set<() => void>()
   subscribe(fn: () => void): () => void {

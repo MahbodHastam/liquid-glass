@@ -32,7 +32,6 @@ const external = ['vue', '@zumer/snapdom']
 const gz = (code: Uint8Array) => gzipSync(code, { level: 9 }).length
 
 for (const entry of entries) {
-  // what loads up front, as one file
   const lazyImports: Plugin = {
     name: 'lazy',
     setup: (b) =>
@@ -54,7 +53,6 @@ for (const entry of entries) {
     failed = true
   }
 
-  // what it can load later
   const { metafile, outputFiles } = await build({
     ...shared,
     entryPoints: [entry],

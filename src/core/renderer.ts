@@ -153,8 +153,6 @@ export class Renderer {
     this.listen()
   }
 
-  // ---------------------------------------------------------------- lifecycle
-
   private initContext(): void {
     const gl = (this.canvas as HTMLCanvasElement).getContext('webgl2', {
       alpha: true,
@@ -364,8 +362,6 @@ export class Renderer {
     return this.lenses.size
   }
 
-  // ---------------------------------------------------------------- lenses
-
   addLens(o: LensOptions): Lens {
     const lens = new Lens(this, o)
     this.lenses.add(lens)
@@ -475,8 +471,6 @@ export class Renderer {
     this.stats.rafRequests = this.scheduler.rafRequests
   }
 
-  // ---------------------------------------------------------------- frame
-
   private frame(now: number, dt: number): boolean {
     const t0 = performance.now()
     try {
@@ -543,7 +537,6 @@ export class Renderer {
 
     this.scrolled = false
 
-    // ---- writes: canvas sizes
     for (const l of active) {
       if (!l.sizeDirty) continue
       const dpr = Math.min(this.dpr, this.config.maxDpr, settings(l).dpr)
@@ -591,7 +584,6 @@ export class Renderer {
       for (const l of s.lenses) l.dirty = true
     }
 
-    // ---- draws
     for (const l of active) {
       if (!l.dirty || !l.visible || !l.uv || !l.cssW || !l.cssH || !l.ctx) continue
       const s = this.sources.get(l.source!)
