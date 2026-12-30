@@ -7,7 +7,7 @@ let scrolledAt = -Infinity
 let listening = false
 
 const scrolling = () => performance.now() - scrolledAt < QUIET_MS
-const wait = (ms: number) => new Promise<void>((r) => setTimeout(r, ms))
+export const wait = (ms: number) => new Promise<void>((r) => setTimeout(r, ms))
 
 /** Start watching for scrolling. Safe to call repeatedly; one passive listener serves the page. */
 export function watchScroll(): void {

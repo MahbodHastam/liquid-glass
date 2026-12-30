@@ -57,6 +57,8 @@ const SETTLE_FRAMES = 3
 /** Longest smear, and the shortest one worth drawing, in CSS px. */
 const SMEAR_MAX = 64
 const SMEAR_MIN = 3
+/** Longest step of a reveal, in ms. Pages are busy while they load, and a stall must not skip it. */
+const REVEAL_STEP_MS = 50
 /** How often to look at motion that is not behind any lens, in ms. */
 const FAR_POLL_MS = 100
 
@@ -480,7 +482,6 @@ export class Renderer {
     this.stats.frames = this.scheduler.frames
     const gl = this.gl
     if (!gl || this.lost || this.disposed) return false
-    if (dt) this.adaptive.record(dt)
 
     if (!pollProgram(gl, this.down!, this.parallel) || !pollProgram(gl, this.up!, this.parallel))
       return true
@@ -491,6 +492,8 @@ export class Renderer {
       if (l.status.reason === null && l.source) active.push(l)
     }
     if (!active.length) return false
+    // slow frames while the page loads say nothing about the device
+    if (dt && !active.some((l) => l.status.revealing)) this.adaptive.record(dt)
     // motion blur has to be ready before anyone scrolls, and is never waited for
     for (const l of active) if (l.variant && !this.smearProgram(l)) again = true
 
@@ -580,7 +583,17 @@ export class Renderer {
     }
 
     for (const l of active) {
-      if (!l.dirty || !l.visible || !l.uv || !l.cssW || !l.cssH || !l.ctx || !l.variant) continue
+      // one that leaves the screen during its reveal is finished there
+      if (
+        !l.dirty ||
+        !(l.visible || l.status.revealing) ||
+        !l.uv ||
+        !l.cssW ||
+        !l.cssH ||
+        !l.ctx ||
+        !l.variant
+      )
+        continue
       const s = this.sources.get(l.source!)
       if (!s?.hasPixels || !s.tex) continue
       const tier = settings(l)
@@ -640,14 +653,25 @@ export class Renderer {
       const tex = this.blurred(gl, region?.src ?? s, plan.passes, plan.offset)
       if (!tex) continue
 
+      l.revealed =
+        !l.reveal || !l.visible
+          ? 1
+          : l.ready
+            ? Math.min(1, l.revealed + Math.min(now - l.drawnAt, REVEAL_STEP_MS) / l.reveal)
+            : 0
+      const revealing = l.revealed < 1
+      again ||= revealing
+      // Flat glass looks like the CSS fallback, so it fades in first. Then it takes shape.
+      shader.opacity *= ease(Math.min(1, l.revealed * 2))
+      const shape = policy.dampWarp ? 1 : ease(l.revealed)
+      for (const k of ['refraction', 'light', 'edgeGlow'] as const) shader[k] *= shape
+      shader.zoom = 1 + (shader.zoom - 1) * shape
       this.drawGlass(gl, l, prog, tex, region?.uv ?? l.uv, shader)
       l.drawnAt = now
       this.stats.tapsPerPixel = smearing ? 4 : features.aberration ? 3 : 1
-      l.dirty = false
-      if (!l.ready) {
-        l.ready = true
-        l.setStatus({ webgl: true, reason: null })
-      }
+      l.dirty = revealing
+      l.ready = true
+      l.setStatus({ webgl: true, reason: null, revealing })
     }
     if (this.settle) return true
     if (moving) this.wake(moving)
@@ -822,6 +846,11 @@ export class Renderer {
 
 function settings(l: Lens): TierSettings {
   return TIERS[l.tier as 'low'] ?? TIERS.low
+}
+
+/** Smoothstep. */
+function ease(x: number): number {
+  return x * x * (3 - 2 * x)
 }
 
 function isSmeared(l: Lens): boolean {

@@ -12,6 +12,8 @@ import clear from '../variants/clear'
 export interface LensStatus {
   webgl: boolean
   reason: FallbackReason | null
+  /** The glass is still fading in (see `reveal`), so what is under the canvas can be seen. */
+  revealing?: boolean
 }
 
 export interface LensOptions {
@@ -27,6 +29,8 @@ export interface LensOptions {
   reducedMotion?: ReducedMotionMode
   /** Give in to presses and drags like jelly. */
   interactive?: boolean | InteractiveOptions
+  /** How long the glass takes to fade in and take shape, ms. Default 0: it is there at once. */
+  reveal?: number
   onStatus?: (s: LensStatus) => void
 }
 
@@ -48,6 +52,8 @@ export class Lens {
   ready = false
   /** Time of the last draw, for the frame cap on moving backdrops. */
   drawnAt = 0
+  /** How far the reveal has come, 0–1. */
+  revealed = 0
   /** How far the backdrop is smeared while it scrolls past, CSS px. */
   smear: [number, number] = [0, 0]
 
@@ -63,6 +69,7 @@ export class Lens {
   variant: GlassVariant | null
   quality: QualitySetting
   reducedMotion: ReducedMotionMode
+  readonly reveal: number
   readonly canvas: HTMLCanvasElement
   readonly host: HTMLElement
   private onStatus?: (s: LensStatus) => void
@@ -80,6 +87,7 @@ export class Lens {
     this.tint = parseColor(o.params.tint)
     this.quality = o.quality ?? renderer.config.quality
     this.reducedMotion = o.reducedMotion ?? 'auto'
+    this.reveal = o.reveal ?? 0
     this.onStatus = o.onStatus
     this.readRadius()
     this.setInteractive(o.interactive)
@@ -144,7 +152,8 @@ export class Lens {
   wobble(now: number): boolean {
     const { jelly } = this
     if (!jelly?.active) return false
-    const bend = this.status.webgl && !jelly.clipped
+    // what is under the canvas during the reveal can't bend with it
+    const bend = this.status.webgl && !this.status.revealing && !jelly.clipped
     const moving = jelly.step(now, bend)
     this.setBleed(moving && bend ? jelly.bleed : 0)
     this.dirty = this.needsMeasure = true
@@ -199,7 +208,8 @@ export class Lens {
 
   /** @internal */
   setStatus(s: LensStatus): void {
-    if (s.webgl === this.status.webgl && s.reason === this.status.reason) return
+    const { webgl, reason, revealing } = this.status
+    if (s.webgl === webgl && s.reason === reason && s.revealing === revealing) return
     this.status = s
     this.onStatus?.(s)
   }

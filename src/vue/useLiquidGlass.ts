@@ -21,13 +21,13 @@ import {
   toValue,
   watch,
 } from 'vue'
-import { LENS_ATTR, SNAP_ATTR } from '../core/backdrop/attrs'
+import { CANVAS_ATTR, LENS_ATTR, SNAP_ATTR } from '../core/backdrop/attrs'
 import { acquireMediaSource, releaseMediaSource } from '../core/backdrop/media'
 import { resolveInteractive } from '../core/jelly'
 import { resolveParams } from '../core/params'
 import { configureRenderer, getRenderer } from '../core/renderer'
 import { findVariant, loadVariant } from '../core/variants'
-import { BACKDROP_KEY, CONFIG_KEY } from './context'
+import { BACKDROP_KEY, CONFIG_KEY, DEFAULT_REVEAL } from './context'
 
 export interface UseLiquidGlassOptions extends GlassParams {
   /** Style of glass: the name of a built-in variant, or your own. */
@@ -38,12 +38,14 @@ export interface UseLiquidGlassOptions extends GlassParams {
   reducedMotion?: ReducedMotionMode
   /** Give in to presses and drags like jelly. Disabled under reduced motion. */
   interactive?: boolean | InteractiveOptions
+  /** How long the glass takes to fade in over the CSS fallback, ms. 0 turns it off. Default 600. */
+  reveal?: number
   /** Force the CSS fallback. */
   disabled?: boolean
 }
 
 export interface UseLiquidGlassReturn {
-  /** True once WebGL glass is on screen; false while on the CSS fallback. */
+  /** True once WebGL glass is on screen and has faded in; until then, keep your fallback under it. */
   isWebGL: Readonly<Ref<boolean>>
   /** Why the CSS fallback is showing ('ssr' before mount), or null. */
   reason: Readonly<Ref<FallbackReason | null>>
@@ -162,7 +164,7 @@ export function useLiquidGlass(
 
     canvas = document.createElement('canvas')
     canvas.setAttribute('aria-hidden', 'true')
-    canvas.setAttribute('data-lg-canvas', '')
+    canvas.setAttribute(CANVAS_ATTR, '')
     canvas.tabIndex = -1
     Object.assign(canvas.style, {
       position: 'absolute',
@@ -186,9 +188,11 @@ export function useLiquidGlass(
       quality: quality.value,
       reducedMotion: reducedMotion.value,
       interactive: opts.value.interactive,
+      reveal: opts.value.reveal ?? config.reveal ?? DEFAULT_REVEAL,
       onStatus: (s) => {
         // synchronous: canvas shows in the same frame its first pixels land
         c.style.visibility = s.webgl ? 'visible' : 'hidden'
+        c.setAttribute(CANVAS_ATTR, s.revealing ? 'reveal' : '')
         status.value = s
         if (lens) tier.value = lens.tier
       },
@@ -270,7 +274,7 @@ export function useLiquidGlass(
   )
 
   return {
-    isWebGL: readonly(computed(() => status.value.webgl)),
+    isWebGL: readonly(computed(() => status.value.webgl && !status.value.revealing)),
     reason: readonly(computed(() => status.value.reason)),
     quality: readonly(tier),
     params,

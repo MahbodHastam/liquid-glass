@@ -15,6 +15,8 @@ export interface LiquidGlassConfig {
   reducedMotion?: ReducedMotionMode
   /** Default style of glass. Default 'clear'. */
   variant?: GlassVariantName | GlassVariant
+  /** How long the glass takes to fade in over the CSS fallback, ms. 0 turns it off. Default 600. */
+  reveal?: number
   /** Default effect parameters merged under each lens's props. */
   defaults?: GlassParams
   /**
@@ -25,6 +27,8 @@ export interface LiquidGlassConfig {
   /** Register <LiquidGlass> and <LiquidGlassBackdrop> globally. Default true. */
   components?: boolean
 }
+
+export const DEFAULT_REVEAL = 600
 
 export const CONFIG_KEY: InjectionKey<LiquidGlassConfig> = Symbol('liquid-glass-config')
 
