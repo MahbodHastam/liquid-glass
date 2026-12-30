@@ -32,6 +32,7 @@ export default defineNuxtModule<ModuleOptions>({
     addImports([
       { name: 'useLiquidGlass', from: PKG },
       { name: 'useLiquidGlassPreferences', from: PKG },
+      { name: 'defineGlassVariant', from: PKG },
     ])
 
     // Generated inside the app build so '#app' resolves; config is serialised, never shared mutable state.

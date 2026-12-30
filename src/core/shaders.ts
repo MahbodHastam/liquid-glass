@@ -47,10 +47,10 @@ void main() {
 /**
  * Glass pass. Works in lens-local CSS px (origin top-left, y down).
  * Taps per pixel: 1 (no aberration), 3 (aberration) or 4 (motion). Defines: ABERRATION, FROST,
- * JELLY, MOTION. While moving, the smear covers the colour split at the rim, so MOTION leaves that out.
+ * JELLY, MOTION, SURFACE. While moving, the smear covers the colour split at the rim, so MOTION leaves
+ * that out. With SURFACE, the `surface` function of a variant (see variants.ts) comes before this.
  */
 export const GLASS_FRAG = /* glsl */ `
-precision highp float;
 uniform sampler2D u_tex;      // blurred (or sharp) backdrop, row 0 = top
 uniform vec2  u_size;         // lens size, CSS px
 uniform vec4  u_uvRect;       // lens rect in backdrop UV (x, y, w, h)
@@ -72,14 +72,11 @@ uniform float u_bleed;        // canvas around the lens on each side, CSS px
 uniform vec2  u_pull;         // stretch, CSS px
 uniform vec4  u_touch;        // finger: x, y from the centre, strength, radius
 #endif
+#ifdef SURFACE
+uniform vec4  u_pattern;      // cos and sin of its angle, cell size in CSS px, depth
+#endif
 in vec2 v_uv;
 out vec4 o;
-
-float hash(vec2 p) {
-  p = fract(p * vec2(123.34, 456.21));
-  p += dot(p, p + 45.32);
-  return fract(p.x * p.y);
-}
 
 vec2 toUv(vec2 px) {
   return u_uvRect.xy + px / u_size * u_uvRect.zw;
@@ -131,7 +128,16 @@ void main() {
   float e15 = e * sqrt(e);
   float t = 1.0 - e15 * e;
   float h = pow(t, 0.4);
-  vec3 N = normalize(vec3(n * u_depth / R * e15 * h / t, 1.0));
+  vec2 tilt = n * u_depth / R * e15 * h / t;
+#ifdef SURFACE
+  // the relief of the variant, in the glass itself (so it stretches with it) and flat at the rim
+  mat2 turn = mat2(u_pattern.x, u_pattern.y, -u_pattern.y, u_pattern.x);
+  vec3 relief = surface(c * turn / u_pattern.z, fwidth(px.x) / u_pattern.z);
+  relief *= u_pattern.w * smoothstep(0.0, min(10.0, R * 0.3), -d);
+  relief.xy = turn * relief.xy;
+  tilt += relief.xy;
+#endif
+  vec3 N = normalize(vec3(tilt, 1.0));
   h = u_depth * (h + 1.0); // on a slab as deep as the dome is high
 
   // Where light falling straight onto the glass ends up behind it, by Snell's law: refract() for red,
@@ -144,7 +150,9 @@ void main() {
   float mask = clamp(0.5 - d / aa, 0.0, 1.0);
 
   vec2 sp = mid + at / u_zoom;
-  float noise = hash(floor(px));
+  vec2 grain = fract(floor(px) * vec2(123.34, 456.21));
+  grain += dot(grain, grain + 45.32);
+  float noise = fract(grain.x * grain.y);
 
 #ifdef MOTION
   // jittered, so that wide steps turn into fine grain and not into ghost images
@@ -172,6 +180,9 @@ void main() {
   float facing = dot(n, u_lightDir);
   float spec = pow(max(facing, 0.0), 3.0) + 0.35 * pow(max(-facing, 0.0), 3.0);
   col += spec * band * u_light * 1.2;
+#ifdef SURFACE
+  col += (dot(relief.xy, u_lightDir) * 0.25 + relief.z * 0.4) * u_light;
+#endif
 
   // inner edge glow
   col += u_edgeGlow * 0.5 * (1.0 - smoothstep(0.0, u_edgeWidth, -d));
@@ -186,16 +197,19 @@ void main() {
   o = vec4(clamp(col, 0.0, 1.0) * a, a);
 }`
 
-export interface GlassVariant {
+/** What a glass program is compiled for. */
+export interface GlassFeatures {
   aberration?: boolean
   frost: boolean
   jelly?: boolean
   motion?: boolean
+  /** The `surface` of a variant. */
+  surface?: string
 }
 
-/** The source of a variant. Also identifies it: equal variants give equal strings. */
-export function glassFragSource(v: GlassVariant): string {
-  return `#version 300 es\n${Object.entries(v)
+/** What comes before GLASS_FRAG. Also identifies the program: equal features give equal strings. */
+export function glassFragHead(f: GlassFeatures): string {
+  return `#version 300 es\n${Object.entries(f)
     .map(([k, on]) => (on ? `#define ${k.toUpperCase()}\n` : ''))
-    .join('')}${GLASS_FRAG}`
+    .join('')}precision highp float;\n${f.surface ?? ''}\n`
 }

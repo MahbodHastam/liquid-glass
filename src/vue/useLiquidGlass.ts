@@ -3,9 +3,10 @@ import type { MediaElement, MediaSource } from '../core/backdrop/media'
 import type { BackdropSource } from '../core/backdrop/types'
 import type { InteractiveOptions } from '../core/jelly'
 import type { Lens, LensStatus } from '../core/lens'
-import type { GlassParams } from '../core/params'
+import type { GlassParams, ResolvedParams } from '../core/params'
 import type { FallbackReason, ReducedMotionMode } from '../core/preferences'
 import type { QualitySetting, QualityTier } from '../core/quality'
+import type { GlassVariant, GlassVariantName } from '../core/variants'
 import {
   computed,
   getCurrentInstance,
@@ -25,9 +26,12 @@ import { acquireMediaSource, releaseMediaSource } from '../core/backdrop/media'
 import { resolveInteractive } from '../core/jelly'
 import { resolveParams } from '../core/params'
 import { configureRenderer, getRenderer } from '../core/renderer'
+import { findVariant, loadVariant } from '../core/variants'
 import { BACKDROP_KEY, CONFIG_KEY } from './context'
 
 export interface UseLiquidGlassOptions extends GlassParams {
+  /** Style of glass: the name of a built-in variant, or your own. */
+  variant?: GlassVariantName | GlassVariant
   /** Refract this <img>/<video>/<canvas> instead of an enclosing <LiquidGlassBackdrop>. */
   source?: MediaElement | null
   quality?: QualitySetting
@@ -45,6 +49,8 @@ export interface UseLiquidGlassReturn {
   reason: Readonly<Ref<FallbackReason | null>>
   /** Effective quality tier. */
   quality: Readonly<Ref<QualityTier>>
+  /** The params in use, including those the variant and the defaults set. */
+  params: Readonly<Ref<ResolvedParams>>
   /** Re-measure, and re-capture snapshot backdrops. */
   refresh: () => Promise<void>
   /** Cheap: re-read position next frame (call after moving the element via CSS/JS animation). */
@@ -70,7 +76,31 @@ export function useLiquidGlass(
   configureRenderer({ maxDpr: config.maxDpr, quality: config.quality })
 
   const opts = computed(() => toValue(options) ?? {})
-  const params = computed(() => resolveParams(config.defaults, opts.value))
+
+  const wanted = computed(() => opts.value.variant ?? config.variant ?? 'clear')
+  const loaded = shallowRef<{ from: unknown; variant: GlassVariant }>()
+  // null while it loads
+  const variant = computed(() =>
+    loaded.value?.from === wanted.value
+      ? loaded.value.variant
+      : (findVariant(wanted.value) ?? null),
+  )
+  watch(
+    wanted,
+    async (from) => {
+      if (!isClient || findVariant(from)) return
+      const variant = await loadVariant(from)
+      if (from === wanted.value) loaded.value = { from, variant }
+    },
+    { immediate: true },
+  )
+  const params = computed(() => {
+    const own = variant.value?.defaults
+    // the more specific choice wins: a variant set for the whole app gives way to the app's defaults
+    return opts.value.variant
+      ? resolveParams(config.defaults, own, opts.value)
+      : resolveParams(own, config.defaults, opts.value)
+  })
   const quality = computed<QualitySetting>(() => opts.value.quality ?? config.quality ?? 'auto')
   const reducedMotion = computed<ReducedMotionMode>(
     () => opts.value.reducedMotion ?? config.reducedMotion ?? 'auto',
@@ -152,6 +182,7 @@ export function useLiquidGlass(
       host: el,
       source: resolveSource(),
       params: params.value,
+      variant: variant.value,
       quality: quality.value,
       reducedMotion: reducedMotion.value,
       interactive: opts.value.interactive,
@@ -217,6 +248,8 @@ export function useLiquidGlass(
     () => mounted && restart(),
   )
   watch(params, (p) => lens?.setParams(p))
+  // until a new one is there, the old one stays
+  watch(variant, (v) => v && lens?.setVariant(v))
   watch(quality, (q) => {
     lens?.setQuality(q)
     if (lens) tier.value = lens.tier
@@ -240,6 +273,7 @@ export function useLiquidGlass(
     isWebGL: readonly(computed(() => status.value.webgl)),
     reason: readonly(computed(() => status.value.reason)),
     quality: readonly(tier),
+    params,
     refresh: () => lens?.refresh() ?? Promise.resolve(),
     relayout: () => lens?.relayout(),
   }

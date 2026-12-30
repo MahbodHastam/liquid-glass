@@ -3,12 +3,11 @@ import type { MediaElement } from '../core/backdrop/media'
 import type { InteractiveOptions } from '../core/jelly'
 import type { FallbackReason, ReducedMotionMode } from '../core/preferences'
 import type { QualitySetting } from '../core/quality'
+import type { GlassVariant, GlassVariantName } from '../core/variants'
 import type { WithExposed } from './exposed'
 import type { UseLiquidGlassReturn } from './useLiquidGlass'
-import { computed, defineComponent, h, inject, ref, watch } from 'vue'
+import { computed, defineComponent, h, ref, watch } from 'vue'
 import { LENS_ATTR } from '../core/backdrop/attrs'
-import { resolveParams } from '../core/params'
-import { CONFIG_KEY } from './context'
 import { useLiquidGlass } from './useLiquidGlass'
 
 const SOLID_REASONS = new Set<FallbackReason>(['reduced-transparency', 'contrast', 'forced-colors'])
@@ -23,6 +22,8 @@ const Glass = defineComponent({
   props: {
     /** Root tag. */
     as: { type: String, default: 'div' },
+    /** Style of glass: the name of a built-in variant, or your own. */
+    variant: { type: [String, Object] as PropType<GlassVariantName | GlassVariant> },
     /** Corner radius in px, or 'auto' to read computed border-radius (works with Tailwind rounded-*). */
     radius: {
       type: [Number, String] as PropType<number | 'auto'>,
@@ -51,6 +52,12 @@ const Glass = defineComponent({
     opacity: { type: Number },
     /** Directional blur while the backdrop scrolls past, 0–1. */
     motionBlur: { type: Number },
+    /** Size of one cell of the variant's pattern in px. */
+    patternSize: { type: Number },
+    /** Rotation of the pattern in degrees. */
+    patternAngle: { type: Number },
+    /** Depth of the pattern, 0–1. */
+    patternDepth: { type: Number },
     /** Refract this <img>/<video>/<canvas> (template ref) instead of an enclosing <LiquidGlassBackdrop>. */
     source: { type: Object as PropType<MediaElement | null> },
     /**
@@ -74,12 +81,11 @@ const Glass = defineComponent({
   slots: Object as SlotsType<{ default?: () => VNode[] }>,
   setup(props, { emit, slots, expose }) {
     const el = ref<HTMLElement | null>(null)
-    const config = inject(CONFIG_KEY, {})
     const options = computed(() => {
       const { as: _, ...rest } = props
       return rest
     })
-    const { isWebGL, reason, quality, refresh, relayout } = useLiquidGlass(el, options)
+    const { isWebGL, reason, quality, params, refresh, relayout } = useLiquidGlass(el, options)
 
     let wasReady = false
     watch(isWebGL, (v) => {
@@ -97,7 +103,7 @@ const Glass = defineComponent({
     expose({ refresh, relayout, isWebGL, quality })
 
     const style = computed<CSSProperties>(() => {
-      const p = resolveParams(config.defaults, options.value)
+      const p = params.value
       const s: CSSProperties = {}
       if (p.radius !== 'auto') s.borderRadius = `${p.radius}px`
       if (isWebGL.value) return s

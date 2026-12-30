@@ -36,6 +36,10 @@
       "types": "./dist/snapdom.d.ts",
       "default": "./dist/snapdom.js"
     },
+    "./variants": {
+      "types": "./dist/variants.d.ts",
+      "default": "./dist/variants.js"
+    },
     "./nuxt": {
       "types": "./dist/nuxt.d.ts",
       "default": "./dist/nuxt.js"

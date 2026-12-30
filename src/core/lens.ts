@@ -4,8 +4,10 @@ import type { ResolvedParams } from './params'
 import type { FallbackReason, ReducedMotionMode } from './preferences'
 import type { QualitySetting, QualityTier } from './quality'
 import type { Renderer } from './renderer'
+import type { GlassVariant } from './variants'
 import { Jelly, resolveInteractive } from './jelly'
 import { parseColor } from './params'
+import clear from '../variants/clear'
 
 export interface LensStatus {
   webgl: boolean
@@ -19,6 +21,8 @@ export interface LensOptions {
   host: HTMLElement
   source: BackdropSource | null
   params: ResolvedParams
+  /** Default: clear glass. While null, nothing is drawn; use it until `loadVariant` is done. */
+  variant?: GlassVariant | null
   quality?: QualitySetting
   reducedMotion?: ReducedMotionMode
   /** Give in to presses and drags like jelly. */
@@ -56,6 +60,7 @@ export class Lens {
 
   source: BackdropSource | null
   params: ResolvedParams
+  variant: GlassVariant | null
   quality: QualitySetting
   reducedMotion: ReducedMotionMode
   readonly canvas: HTMLCanvasElement
@@ -71,6 +76,7 @@ export class Lens {
     this.host = o.host
     this.source = o.source
     this.params = o.params
+    this.variant = o.variant === undefined ? clear : o.variant
     this.tint = parseColor(o.params.tint)
     this.quality = o.quality ?? renderer.config.quality
     this.reducedMotion = o.reducedMotion ?? 'auto'
@@ -88,6 +94,11 @@ export class Lens {
     const radiusChanged = p.radius !== this.params.radius
     this.params = p
     if (radiusChanged) this.readRadius()
+    this.invalidate()
+  }
+
+  setVariant(v: GlassVariant | null): void {
+    this.variant = v
     this.invalidate()
   }
 

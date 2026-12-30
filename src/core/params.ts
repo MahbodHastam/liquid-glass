@@ -29,6 +29,12 @@ export interface GlassParams {
    * distance moved in a frame. Hides the glass trailing the page on phones. 0 turns it off.
    */
   motionBlur?: number
+  /** Size of one cell of the variant's pattern, CSS px. Variants without a pattern ignore it. */
+  patternSize?: number
+  /** Rotation of the pattern in degrees, clockwise. */
+  patternAngle?: number
+  /** Depth of the pattern, 0–1. 0 is smooth glass. */
+  patternDepth?: number
 }
 
 export type ResolvedParams = Required<Omit<GlassParams, 'radius'>> & { radius: number | 'auto' }
@@ -47,6 +53,9 @@ export const DEFAULT_PARAMS: Readonly<ResolvedParams> = Object.freeze({
   tint: 'transparent',
   opacity: 1,
   motionBlur: 0.7,
+  patternSize: 28,
+  patternAngle: 0,
+  patternDepth: 0.6,
 })
 
 /** @internal */
@@ -62,6 +71,8 @@ const RANGES: Record<string, [number, number]> = {
   blur: [0, 64],
   zoom: [1, 3],
   lightAngle: [-Infinity, Infinity],
+  patternSize: [2, 1000],
+  patternAngle: [-Infinity, Infinity],
 }
 
 /** Merge layers of params (later wins, undefined ignored) and clamp to valid ranges. */
@@ -112,6 +123,8 @@ export interface ShaderParams {
   edgeWidth: number
   tint: [number, number, number, number]
   opacity: number
+  /** cos and sin of the angle, cell size, depth */
+  pattern: [number, number, number, number]
 }
 
 export function toShaderParams(
@@ -121,6 +134,7 @@ export function toShaderParams(
   mods: ParamModifiers = NO_MODIFIERS,
 ): ShaderParams {
   const a = (p.lightAngle * Math.PI) / 180
+  const b = (p.patternAngle * Math.PI) / 180
   return {
     radius: radiusPx,
     refraction: p.refraction * mods.refractionScale,
@@ -134,6 +148,7 @@ export function toShaderParams(
     edgeWidth: p.edgeWidth,
     tint,
     opacity: p.opacity,
+    pattern: [Math.cos(b), Math.sin(b), p.patternSize, p.patternDepth],
   }
 }
 

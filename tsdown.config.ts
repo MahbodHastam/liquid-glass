@@ -6,6 +6,7 @@ export default defineConfig({
     index: './src/index.ts',
     core: './src/core/index.ts',
     snapdom: './src/snapdom.ts',
+    variants: './src/variants/index.ts',
     nuxt: './src/nuxt/module.ts',
   },
   format: 'esm',
