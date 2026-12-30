@@ -1,7 +1,6 @@
 export default defineAppConfig({
   docus: {
     locale: 'en',
-    // like the home page, which only comes in dark
     colorMode: 'dark',
   },
   header: {
@@ -23,7 +22,6 @@ export default defineAppConfig({
     branch: 'main',
     rootDir: 'docs-site',
   },
-  // the look is that of the home page: see app.css
   ui: {
     colors: {
       primary: 'cobalt',
