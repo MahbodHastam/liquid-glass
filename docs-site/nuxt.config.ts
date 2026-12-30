@@ -13,5 +13,6 @@ export default defineNuxtConfig({
   },
   site: {
     name: 'liquid-glass',
+    url: 'https://liquid-glass.bodbod.ir',
   },
 })
