@@ -153,8 +153,6 @@ export class Renderer {
     this.listen()
   }
 
-  // ---------------------------------------------------------------- lifecycle
-
   private initContext(): void {
     const gl = (this.canvas as HTMLCanvasElement).getContext('webgl2', {
       alpha: true,
@@ -364,8 +362,6 @@ export class Renderer {
     return this.lenses.size
   }
 
-  // ---------------------------------------------------------------- lenses
-
   addLens(o: LensOptions): Lens {
     const lens = new Lens(this, o)
     this.lenses.add(lens)
@@ -465,7 +461,6 @@ export class Renderer {
     if (lens.status.reason) {
       lens.setStatus({ webgl: false, reason: null })
     }
-    if (!policy.allowPointer) lens.pointerAngle = null
     lens.dirty = true
     lens.needsMeasure = true
     this.request()
@@ -476,12 +471,13 @@ export class Renderer {
     this.stats.rafRequests = this.scheduler.rafRequests
   }
 
-  // ---------------------------------------------------------------- frame
-
   private frame(now: number, dt: number): boolean {
     const t0 = performance.now()
     try {
-      return this.frameInner(now, dt)
+      // before anything is measured, and also for lenses on the CSS fallback
+      let wobbling = false
+      for (const l of this.lenses) wobbling = l.wobble(now) || wobbling
+      return this.frameInner(now, dt) || wobbling
     } finally {
       this.stats.cpuMs += performance.now() - t0
     }
@@ -541,7 +537,6 @@ export class Renderer {
 
     this.scrolled = false
 
-    // ---- writes: canvas sizes
     for (const l of active) {
       if (!l.sizeDirty) continue
       const dpr = Math.min(this.dpr, this.config.maxDpr, settings(l).dpr)
@@ -589,28 +584,25 @@ export class Renderer {
       for (const l of s.lenses) l.dirty = true
     }
 
-    // ---- draws
     for (const l of active) {
       if (!l.dirty || !l.visible || !l.uv || !l.cssW || !l.cssH || !l.ctx) continue
       const s = this.sources.get(l.source!)
       if (!s?.hasPixels || !s.tex) continue
       const tier = settings(l)
       const policy = this.policyFor(l)
-      const shader = toShaderParams(
-        l.params,
-        l.radiusPx,
-        l.tint,
-        {
-          ...NO_MODIFIERS,
-          refractionScale: policy.dampWarp ? REDUCED_MOTION_REFRACTION_SCALE : 1,
-          flattenZoom: policy.dampWarp,
-          noAberration: !tier.aberration,
-          noFrost: !tier.frost,
-        },
-        policy.allowPointer && l.interactive ? (l.pointerAngle ?? undefined) : undefined,
-      )
-      const variant: GlassVariant = { aberration: shader.aberration > 0, frost: shader.frost > 0 }
-      const smearing = this.smearProg!.ready && isSmeared(l)
+      const shader = toShaderParams(l.params, l.radiusPx, l.tint, {
+        ...NO_MODIFIERS,
+        refractionScale: policy.dampWarp ? REDUCED_MOTION_REFRACTION_SCALE : 1,
+        flattenZoom: policy.dampWarp,
+        noAberration: !tier.aberration,
+        noFrost: !tier.frost,
+      })
+      const variant: GlassVariant = {
+        aberration: shader.aberration > 0,
+        frost: shader.frost > 0,
+        jelly: !!l.jelly,
+      }
+      const smearing = this.smearProg!.ready && isSmeared(l) && !l.jelly?.active
       const prog = smearing ? this.smearProg : this.glassProgram(variant)
       if (!prog) {
         again = true
@@ -756,7 +748,7 @@ export class Renderer {
     uv: UvRect,
     sp: ReturnType<typeof toShaderParams>,
   ): void {
-    const { pw, ph, cssW, cssH } = l
+    const { pw, ph, cssW, cssH, jelly, minSide } = l
     const c = this.canvas
     if (this.present === 'bitmap') {
       // the transferred bitmap is the whole canvas, so match the lens exactly
@@ -773,7 +765,6 @@ export class Renderer {
     gl.activeTexture(gl.TEXTURE0)
     gl.bindTexture(gl.TEXTURE_2D, tex)
     const u = p.uniforms
-    const minSide = Math.min(cssW, cssH)
     gl.uniform1i(u.u_tex!, 0)
     const values: Record<string, readonly number[]> = {
       u_size: [cssW, cssH],
@@ -794,6 +785,10 @@ export class Renderer {
       u_edgeWidth: [1 + sp.edgeWidth * minSide * 0.12],
       u_tint: sp.tint,
       u_opacity: [sp.opacity],
+      u_bleed: [l.bleed],
+      // a clipped lens has no room to bend, there the element itself is stretched
+      u_pull: (l.bleed && jelly?.pull) || [0, 0],
+      u_touch: [...(jelly?.touch ?? [0, 0]), jelly?.glow ?? 0, Math.max(44, minSide * 0.7)],
     }
     // variants leave out what they don't use; a missing location is ignored
     for (const k in values)
@@ -823,7 +818,7 @@ function isSmeared(l: Lens): boolean {
 
 /** Depth of the glass. It stops growing with the lens, or a large one would bend beyond recognition. */
 function depthPx(l: Lens, refraction: number): number {
-  return refraction * Math.min(l.cssW / 2, l.cssH / 2, 80)
+  return refraction * Math.min(l.minSide / 2, 80)
 }
 
 function sameUv(a: readonly number[] | null, b: readonly number[] | null): boolean {

@@ -28,3 +28,45 @@ test('hydrates with zero warnings and upgrades to WebGL', async ({ page }) => {
   // not from Vue/Nuxt; everything else (hydration mismatches, errors) must be empty
   expect(problems.filter((p) => !/favicon|GL Driver Message/.test(p))).toEqual([])
 })
+
+test('the floating button can be dragged anywhere in the window and stays there', async ({
+  page,
+}) => {
+  await page.goto('/')
+  const button = page.getByTestId('floating')
+  await expect(button).toHaveAttribute('data-lg-state', 'webgl', { timeout: 15_000 })
+  const grab = async () => {
+    const r = (await button.boundingBox())!
+    await page.mouse.move(r.x + r.width / 2, r.y + r.height / 2)
+    await page.mouse.down()
+  }
+  const at = () => button.evaluate((el) => el.style.transform)
+  const place = async () => {
+    const r = (await button.boundingBox())!
+    return [Math.round(r.x + r.width / 2), Math.round(r.y + r.height / 2)]
+  }
+
+  await grab()
+  await page.mouse.move(300, 500, { steps: 5 })
+  await page.mouse.up()
+  await expect.poll(place).toEqual([300, 500])
+
+  await page.mouse.wheel(0, 900)
+  await expect.poll(() => page.evaluate(() => scrollY)).toBeGreaterThan(500)
+  expect(await place()).toEqual([300, 500])
+
+  // not out of the window
+  await grab()
+  await page.mouse.move(-400, -400, { steps: 5 })
+  await page.mouse.up()
+  await expect
+    .poll(async () => {
+      const r = (await button.boundingBox())!
+      return Math.max(Math.abs(r.x), Math.abs(r.y))
+    })
+    .toBeLessThan(1)
+
+  const before = await at()
+  await button.press('ArrowRight')
+  expect(await at()).not.toBe(before)
+})

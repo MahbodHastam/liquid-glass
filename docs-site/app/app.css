@@ -1,0 +1,101 @@
+@theme static {
+  --font-sans: 'Helvetica Neue', Helvetica, Arial, sans-serif;
+
+  --color-cobalt-50: #eef0ff;
+  --color-cobalt-100: #dfe2ff;
+  --color-cobalt-200: #c5caff;
+  --color-cobalt-300: #aab0ff;
+  --color-cobalt-400: #8f97ff;
+  --color-cobalt-500: #4a52ff;
+  --color-cobalt-600: #1a1fe0;
+  --color-cobalt-700: #161ab8;
+  --color-cobalt-800: #12158c;
+  --color-cobalt-900: #0d1063;
+  --color-cobalt-950: #070838;
+}
+
+:root {
+  --sky: #020205;
+  --line: rgb(255 255 255 / 0.2);
+  --ui-container: 94rem;
+  --ui-header-height: 64px;
+}
+@media (min-width: 1024px) {
+  :root {
+    --ui-header-height: 80px;
+  }
+}
+
+.dark {
+  --ui-bg: #08080a;
+  --ui-bg-muted: #0e0e12;
+  --ui-bg-elevated: #16161c;
+  --ui-bg-accented: #24242d;
+  --ui-text: #d6d6de;
+  --ui-text-muted: #a3a3ad;
+  --ui-text-toned: #c9c9d1;
+  --ui-text-highlighted: #f4f4f6;
+  --ui-border: rgb(255 255 255 / 0.1);
+  --ui-border-muted: rgb(255 255 255 / 0.14);
+  --ui-border-accented: var(--line);
+}
+
+html {
+  background: var(--sky);
+  scrollbar-color: #3a3a46 transparent;
+}
+body {
+  background: none;
+}
+/* a fixed layer, as iOS doesn't support `background-attachment: fixed` */
+body::before {
+  content: '';
+  position: fixed;
+  z-index: -1;
+  inset: 0;
+  background:
+    radial-gradient(1.6px 1.6px at 1.2% 31%, #9aa0bd, transparent),
+    radial-gradient(2.4px 2.4px at 98.9% 41%, #dfe3f5, transparent),
+    radial-gradient(1.8px 1.8px at 0.9% 63%, #8d93b0, transparent),
+    radial-gradient(1.2px 1.2px at 98.5% 78%, #aeb4d0, transparent),
+    radial-gradient(1.6px 1.6px at 36% 98.5%, #cfd3e6, transparent),
+    linear-gradient(transparent 55%, #03051a);
+}
+
+.docs-center .docs-center {
+  padding: 0 clamp(20px, 5.5%, 64px);
+  border: 1px solid var(--line);
+  border-top: 0; /* the navbar, or the contents list on small screens, has one there */
+  background: linear-gradient(rgb(26 31 224 / 0.16), transparent 420px) var(--ui-bg);
+}
+.docs-title {
+  padding-bottom: 0.12em;
+  color: transparent;
+  background: linear-gradient(#fff 35%, #8b8b96);
+  background-clip: text;
+  -webkit-background-clip: text;
+}
+
+.docs-rail {
+  scrollbar-width: thin;
+  scrollbar-color: #3a3a46 transparent;
+}
+.docs-right:not(:has(nav)) {
+  display: none;
+}
+@media (min-width: 1024px) {
+  .docs-rail {
+    height: calc(100svh - var(--ui-header-height) - 16px);
+    border: 1px solid var(--line);
+    border-top: 0;
+    background: #0a0a0c;
+  }
+  .docs-group + .docs-group {
+    margin-top: 10px;
+    padding-top: 12px;
+    border-top: 1px solid var(--ui-border);
+  }
+}
+.docs-link[aria-current='page']::after {
+  box-shadow: 0 0 12px 1px rgb(40 48 255 / 0.9);
+}

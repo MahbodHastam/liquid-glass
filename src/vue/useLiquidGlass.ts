@@ -1,6 +1,7 @@
 import type { MaybeRefOrGetter, Ref } from 'vue'
 import type { MediaElement, MediaSource } from '../core/backdrop/media'
 import type { BackdropSource } from '../core/backdrop/types'
+import type { InteractiveOptions } from '../core/jelly'
 import type { Lens, LensStatus } from '../core/lens'
 import type { GlassParams } from '../core/params'
 import type { FallbackReason, ReducedMotionMode } from '../core/preferences'
@@ -21,6 +22,7 @@ import {
 } from 'vue'
 import { LENS_ATTR, SNAP_ATTR } from '../core/backdrop/attrs'
 import { acquireMediaSource, releaseMediaSource } from '../core/backdrop/media'
+import { resolveInteractive } from '../core/jelly'
 import { resolveParams } from '../core/params'
 import { configureRenderer, getRenderer } from '../core/renderer'
 import { BACKDROP_KEY, CONFIG_KEY } from './context'
@@ -30,8 +32,8 @@ export interface UseLiquidGlassOptions extends GlassParams {
   source?: MediaElement | null
   quality?: QualitySetting
   reducedMotion?: ReducedMotionMode
-  /** Pointer-reactive highlight. Disabled under reduced motion. */
-  interactive?: boolean
+  /** Give in to presses and drags like jelly. Disabled under reduced motion. */
+  interactive?: boolean | InteractiveOptions
   /** Force the CSS fallback. */
   disabled?: boolean
 }
@@ -152,7 +154,7 @@ export function useLiquidGlass(
       params: params.value,
       quality: quality.value,
       reducedMotion: reducedMotion.value,
-      interactive: !!opts.value.interactive,
+      interactive: opts.value.interactive,
       onStatus: (s) => {
         // synchronous: canvas shows in the same frame its first pixels land
         c.style.visibility = s.webgl ? 'visible' : 'hidden'
@@ -221,8 +223,9 @@ export function useLiquidGlass(
   })
   watch(reducedMotion, (m) => lens?.setReducedMotion(m))
   watch(
-    () => !!opts.value.interactive,
-    (v) => lens?.setInteractive(v),
+    // resolved here, so that changes inside a reactive object are seen too
+    () => resolveInteractive(opts.value.interactive),
+    (v) => lens?.setInteractive(v ?? false),
   )
   watch(
     source,

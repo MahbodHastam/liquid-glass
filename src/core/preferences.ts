@@ -111,7 +111,7 @@ export interface MotionPolicy {
   fallback: FallbackReason | null
   /** Damp scroll-coupled warping: refraction ×0.35, zoom → 1. */
   dampWarp: boolean
-  /** Allow pointer-reactive lighting. */
+  /** Allow the glass to give in to the pointer. */
   allowPointer: boolean
 }
 

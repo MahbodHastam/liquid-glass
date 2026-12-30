@@ -65,7 +65,6 @@ interface Layer {
   /** fixed/sticky: scrolling moves it within the container. */
   pinned: boolean
   hot: number
-  // placement, refreshed by measure()
   w: number
   h: number
   m: Homography | null
@@ -75,7 +74,6 @@ interface Layer {
   clip: Bounds | null
   key: string
   stamp: number
-  // raster
   box: LayerBox | null
   canvas: HTMLCanvasElement | null
   tex: WebGLTexture | null
@@ -99,9 +97,7 @@ export interface LiveOptions {
   capture: CaptureFn
   layers?: string
   embedFonts: boolean
-  /** Something is ready to be drawn. */
   onChange: () => void
-  /** An element that is baked into the still part has started to move. */
   onDiscover: () => void
 }
 
@@ -178,8 +174,6 @@ export class LiveLayers implements LiveBackdrop {
   get active(): boolean {
     return this.layers.some((l) => l.shown) && !this.prog?.failed
   }
-
-  // ------------------------------------------------------------ finding layers
 
   /** Decide which elements get their own layer, before the still part is captured without them. */
   async scan(scale: number, full: boolean): Promise<void> {
@@ -342,7 +336,6 @@ export class LiveLayers implements LiveBackdrop {
     }
   }
 
-  /** Refresh what a layer inherits from its ancestors. */
   private link(l: Layer, full: boolean): void {
     l.parent = null
     l.ups = []
@@ -369,8 +362,6 @@ export class LiveLayers implements LiveBackdrop {
     l.el.removeAttribute(LAYER_ATTR)
     if (l.tex) this.trash.push(l.tex)
   }
-
-  // ------------------------------------------------------------ following motion
 
   touch(el: Element, a?: Animation): MotionLevel {
     if (el.contains(this.root)) {
@@ -527,8 +518,6 @@ export class LiveLayers implements LiveBackdrop {
     return this.nearest(l.bounds)
   }
 
-  // ------------------------------------------------------------ rasterising
-
   /** The innermost layer that `node` is painted into, if any. */
   private enclosing(node: Node | null): Layer | null {
     for (let n = node; n && n !== this.root; n = n.parentNode) {
@@ -552,7 +541,6 @@ export class LiveLayers implements LiveBackdrop {
     return this.layers.reduce((n, l) => n + l.area, 0)
   }
 
-  /** Closest layer to a lens that still needs a raster. */
   private nextRaster(near = this.totalArea() > MAX_TOTAL_AREA * 0.7): Layer | null {
     let best: Layer | null = null
     let min = innerHeight * (near ? SCREENS_NEAR : SCREENS_AHEAD)
@@ -652,8 +640,6 @@ export class LiveLayers implements LiveBackdrop {
     l.stale = true
     l.stamp++
   }
-
-  // ------------------------------------------------------------ drawing
 
   private region(lens: Lens): Region {
     let r = this.regions.get(lens)
@@ -826,8 +812,6 @@ export class LiveLayers implements LiveBackdrop {
     }
     l.canvas = null // the pixels live on the GPU now
   }
-
-  // ------------------------------------------------------------ cleanup
 
   private freeRegion(gl: WebGL2RenderingContext | null, r: Region): void {
     if (gl) {
