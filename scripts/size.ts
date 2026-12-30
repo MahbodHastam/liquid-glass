@@ -7,7 +7,7 @@ import { basename } from 'node:path'
 import { gzipSync } from 'node:zlib'
 import { build } from 'esbuild'
 
-const BUDGET = 15.5 * 1000
+const BUDGET = 15.7 * 1000
 const LAZY_BUDGET = 9.5 * 1024 // without snapDOM itself
 const VARIANTS_BUDGET = 4 * 1024 // all built-in variants together
 const entries = ['dist/index.js', 'dist/core.js']

@@ -1,8 +1,8 @@
 import type { FallbackReason } from '../preferences'
 import type { LiveLayers } from './live'
 import type { BackdropSource, MotionLevel, UvRect } from './types'
-import { LAYER_ATTR, LENS_ATTR, SNAP_ATTR } from './attrs'
-import { settled, watchScroll } from './calm'
+import { CANVAS_ATTR, LAYER_ATTR, LENS_ATTR, SNAP_ATTR } from './attrs'
+import { settled, wait, watchScroll } from './calm'
 import { devWarn, Emitter, MAX_TEXTURE_EDGE } from './types'
 
 export interface CaptureOptions {
@@ -168,6 +168,12 @@ export class SnapshotSource implements BackdropSource {
       }
       // Replacing a snapshot can wait; a stall in the middle of a scroll is worse than old pixels.
       if (this.canvas) await settled()
+      // glass that is part of the page would stay half faded in
+      while (
+        !this.disposed &&
+        this.container.querySelector(`:not([${SNAP_ATTR}]) > [${CANVAS_ATTR}=reveal]`)
+      )
+        await wait(50)
       if (this.disposed) return
       const r = this.container.getBoundingClientRect()
       if (!r.width || !r.height) return

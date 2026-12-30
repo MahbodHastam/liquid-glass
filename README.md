@@ -97,7 +97,7 @@ pnpm dev            # Vite playground (build first). /?motion has moving content
 pnpm dev:nuxt       # Nuxt SSR fixture
 pnpm test           # unit (Vitest + happy-dom)
 pnpm test:e2e       # real WebGL: Chromium, Firefox, WebKit, Nuxt SSR
-pnpm size           # 15.5 kB min+gzip budget
+pnpm size           # 15.7 kB min+gzip budget
 pnpm bench          # presentation and motion benchmarks
 ```
 

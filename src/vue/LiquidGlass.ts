@@ -6,8 +6,9 @@ import type { QualitySetting } from '../core/quality'
 import type { GlassVariant, GlassVariantName } from '../core/variants'
 import type { WithExposed } from './exposed'
 import type { UseLiquidGlassReturn } from './useLiquidGlass'
-import { computed, defineComponent, h, ref, watch } from 'vue'
+import { computed, defineComponent, h, inject, ref, watch } from 'vue'
 import { LENS_ATTR } from '../core/backdrop/attrs'
+import { CONFIG_KEY, DEFAULT_REVEAL } from './context'
 import { useLiquidGlass } from './useLiquidGlass'
 
 const SOLID_REASONS = new Set<FallbackReason>(['reduced-transparency', 'contrast', 'forced-colors'])
@@ -67,6 +68,8 @@ const Glass = defineComponent({
       type: [Boolean, Object] as PropType<boolean | InteractiveOptions>,
       default: false,
     },
+    /** How long the glass takes to fade in over the CSS fallback, ms. 0 turns it off. */
+    reveal: { type: Number },
     quality: { type: String as PropType<QualitySetting> },
     reducedMotion: { type: String as PropType<ReducedMotionMode> },
     /** Force the CSS fallback. */
@@ -87,8 +90,17 @@ const Glass = defineComponent({
     })
     const { isWebGL, reason, quality, params, refresh, relayout } = useLiquidGlass(el, options)
 
+    const config = inject(CONFIG_KEY, {})
     let wasReady = false
     watch(isWebGL, (v) => {
+      // The CSS glass goes now. It is out of sight, unless one can see through the shader's.
+      const { opacity } = params.value
+      const { backdropFilter, background } = el.value?.style ?? {}
+      if (v && opacity < 1)
+        el.value?.animate?.(
+          [{ backdropFilter, background }, {}],
+          (props.reveal ?? config.reveal ?? DEFAULT_REVEAL) / 2,
+        )
       if (v && !wasReady) {
         wasReady = true
         emit('ready')

@@ -11,7 +11,7 @@ listed under **Pending**.
 | Idle stays zero under `prefers-reduced-motion: reduce` | ✅ | `e2e/glass.spec.ts` "reduced motion": pointer moves cause 0 draws |
 | Glass pass ≤ 4 taps/px | ✅ 3 (aberration on), 1 (aberration 0 / low tier) | `renderer.stats.tapsPerPixel`; blur is cached per backdrop change (5-tap down, 8-tap up passes run once, not per frame) |
 | One WebGL context per page | ✅ | Shared `Renderer`; `e2e` "one shared context" |
-| Core + Vue ≤ 15.5 kB (15.14 KiB) min+gzip | ✅ 14.98 KiB (`dist/index.js`, every export) · 14.25 KiB (`dist/core.js`). The budget was 12.5 KiB before interactive glass and 14.65 KiB before variants. The variants load another 1.3 KiB on demand (budget 4 KiB). Snapshot backdrops load another 9.0 KiB on demand (budget 9.5 KiB), plus snapDOM | `pnpm size` (esbuild, `vue` external, `NODE_ENV=production`) |
+| Core + Vue ≤ 15.7 kB (15.33 KiB) min+gzip | ✅ 15.26 KiB (`dist/index.js`, every export) · 14.49 KiB (`dist/core.js`). The budget was 12.5 KiB before interactive glass, 14.65 KiB before variants and 15.14 KiB before the reveal. The variants load another 1.3 KiB on demand (budget 4 KiB). Snapshot backdrops load another 9.2 KiB on demand (budget 9.5 KiB), plus snapDOM | `pnpm size` (esbuild, `vue` external, `NODE_ENV=production`) |
 | Capture library absent when unused | ✅ | `pnpm size` asserts no snapDOM in main/core; playground emits it as its own lazy chunk |
 | Scroll over a backdrop: no re-capture / re-upload | ✅ | e2e "scrolling … re-uploads nothing"; snapshot navbar: 30 scroll frames → 29 draws, 0 uploads, 0 blur passes (Chromium) |
 | 60 fps scrolling, 3 lenses, mid-range Android + iPhone | ⏳ Pending | Needs real devices |
